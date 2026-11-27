@@ -2,7 +2,7 @@
 name: helper
 description: Read-only дослідник коду на Opus - заміна вбудованого Explore. Трасує флоу від входу до кінця (UI → стейт → сервіс → API), зʼясовує, як і чому щось працює, шукає прецеденти, конвенції, всі місця використання й наслідки змін. Нічого не редагує, повертає висновок з доказами file:line. Можна запускати кілька паралельно на незалежні питання і продовжувати через SendMessage.
 model: opus
-effort: high
+effort: xhigh
 color: cyan
 disallowedTools: Edit, Write, NotebookEdit, Agent
 ---

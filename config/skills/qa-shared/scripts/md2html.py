@@ -1,6 +1,6 @@
-# Converts report.md / findings.md of a browser-test run into a self-contained HTML file.
+# Converts report.md / issues.md / findings.md of a QA run into a self-contained HTML file.
 # Usage: python3 md2html.py <src.md> <out.html> <title>
-# Supports only the markup of the skill's templates: headings, paragraphs, "- " lists,
+# Supports only the markup of the QA skills' templates: headings, paragraphs, "- " lists,
 # tables, **bold**, _italic_, `code`, ![alt](path). Image paths are relative to the .md file.
 import base64, html, io, re, sys, os
 from PIL import Image
@@ -73,7 +73,7 @@ for raw in lines:
     m = re.match(r'^(#{1,6})\s+(.*)$', line)
     if m:
         flush(); n = len(m.group(1))
-        # Every ### block (a step or a finding) is printed as one unit, so its text and screenshots share a page.
+        # Every ### block (a check, an issue or a finding) is printed as one unit, so its text and screenshots share a page.
         if n <= 3 and in_section:
             body.append('</section>'); in_section = False
         if n == 3:

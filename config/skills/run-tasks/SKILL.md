@@ -1,6 +1,6 @@
 ---
 name: run-tasks
-description: Execute the next available task from .project-meta/tasks/tasks.md without re-asking what the plan already answers, save its testing instructions into the task file, move the finished task to .project-meta/tasks/done/MM-YYYY/DD-MM-YYYY/, then enter testing/fixing mode. Regular tasks are not run in the browser: the last task of the plan (QA) compiles the testing instructions of all done tasks into one qa.md for QA and runs it with /browser-test as the plan's single browser pass. Does NOT continue to the next task.
+description: Execute the next available task from .project-meta/tasks/tasks.md without re-asking what the plan already answers, save its testing instructions into the task file, move the finished task to .project-meta/tasks/done/MM-YYYY/DD-MM-YYYY/, then enter testing/fixing mode. Regular tasks are not run in the browser: the last task of the plan (QA) compiles the testing instructions of all done tasks into one qa.md for QA and runs it with /qa-dev-test as the plan's single browser pass. Does NOT continue to the next task.
 ---
 
 # Task Execution (Single Task Mode)
@@ -161,7 +161,7 @@ If the answer is found — follow it and do not ask. If the question is really n
    - If the user asks for changes → implement them
    - Run `format` then `check-errors` after every fix
    - If a fix or a change changes what or how to test — update this task's subsection in the `## Testing` block (the file may already be in `done/`), so it describes the final behaviour
-   - Do not run `browser-test` — the fix is checked in the browser by the `QA` task together with everything else
+   - Do not run `qa-dev-test` — the fix is checked in the browser by the `QA` task together with everything else
    - Stay on this task until the user is satisfied
 3. The next task starts only when the user runs `/run-tasks` again
 
@@ -207,14 +207,14 @@ The last task of every plan has ID `QA` and Type `qa` (added by `/plan-tasks`). 
 4. **Collect the prerequisites.** Environment, URLs, roles, accounts and test data come only from the instructions, the project `CLAUDE.md`, README and `.env.example`. Never invent them: if something is missing, write it more generally and name the gap in the report.
 5. **Compose the file** by the rules and the template below.
 6. **Write** `done/MM-YYYY/DD-MM-YYYY/qa.md` (today, from `currentDate` converted to DD-MM-YYYY), creating the folder with `mkdir -p`. Never overwrite: if `qa.md` already exists — use `qa-2.md`, `qa-3.md`.
-7. **Browser pass.** Invoke the `browser-test` skill via the Skill tool. Pass in the arguments:
+7. **Browser pass.** Invoke the `qa-dev-test` skill via the Skill tool. Pass in the arguments:
    - the scenario: the whole `qa.md`;
-   - the run slug: `qa-<goal-summary>`;
+   - the run slug: `<goal-summary>` (the skill puts it into the run folder `DD-MM-YYYY-dev-test-<goal-summary>`);
    - for every task the file covers: its `Test Setup` from tasks.md (accounts, data, allowed destructive actions), its Type and its design refs (`visual` / `mixed` tasks get the design comparison).
 
    For every ❌ name the task whose behaviour is broken (the scenario lists its tasks). A clear bug in the code of this plan is fixed by the skill's rules — with `format` / `check-errors` after the fix; if the fix changes the behaviour, update that task's `### Task N` subsection and the matching part of `qa.md`. Every fixed task gets its own commit line in the report (`fix: ...`), because the task it belongs to is already committed. Anything else — the skill asks the user, and the answer goes to the `Decisions` of the broken task.
 8. Update status.md → `done`. The `QA` task has no `Source`, so there is nothing to move; the plan is archived to the same `done/MM-YYYY/DD-MM-YYYY/` (Move Finished Tasks, step 2).
-9. **Report** (below) and enter testing mode: the user may ask to change the file — edit it and keep the rules below; after a fix, re-run the affected scenarios with `browser-test` in the same run folder.
+9. **Report** (below) and enter testing mode: the user may ask to change the file — edit it and keep the rules below; after a fix, re-run the affected scenarios with `qa-dev-test` in the same run folder.
 
 No `design-work` and no `## Testing` block for this task. It changes code only when the browser pass fixes something.
 
@@ -265,7 +265,7 @@ _Дата: DD-MM-YYYY_
 ### QA Report
 Ukrainian, the final text of the turn:
 1. First, what needs attention: ❌ of the browser pass that wait for the user's decision, or the fact that the pass did not run (then no task of the plan was tested in the browser — say so plainly); tasks without a `## Testing` subsection (their steps come from the plan and the code — check them first), gaps in the prerequisites, blocked tasks left out.
-2. The output block of `browser-test` as is, plus the broken task for every ❌.
+2. The output block of `qa-dev-test` as is, plus the broken task for every ❌.
 3. The path to `qa.md` and how many tasks and scenarios it covers.
 4. Task board — where the plan was archived.
 5. Progress (done/total).
@@ -343,7 +343,7 @@ _Оновлено: DD-MM-YYYY_
 1. **ONE task per invocation** — complete it, move it to `done/`, report, enter testing mode, DONE
 2. **Follow the Task Execution Cycle** (section above) for research/check/implement/verify; the `QA` task follows **QA Task** instead
 3. **Testing instructions go into the task file** before the task is `done` — the report alone is not enough; the `QA` task relies on them
-4. **One browser test per plan** — regular tasks are not run with `browser-test`; the `QA` task runs the whole `qa.md` once, covering every done task; a pass that failed to run is named in the report, never hidden
+4. **One browser test per plan** — regular tasks are not run with `qa-dev-test`; the `QA` task runs the whole `qa.md` once, covering every done task; a pass that failed to run is named in the report, never hidden
 5. **No plan approval** — the plan in tasks.md is already approved; stop only for a real discrepancy or gap (cycle step 2)
 6. **Go through "Before Asking the User"** before every question
 7. **Update status.md after EACH state change**

@@ -1,6 +1,6 @@
 ---
-name: qa-independent
-description: Independent black-box QA of finished tasks against the task text only, WITHOUT fixes — takes tasks from .project-meta/tasks/done/ (every task of a given day — «зроби незалежне QA за 27.11.2026» — or the tasks the user names), copies them to .project-meta/tasks/qa/ as the working set of the run (the originals stay untouched in done/, the user clears the copies afterwards), turns the task description, acceptance criteria and designs into a checklist of requirements and checks every requirement in a real browser through the Playwright MCP. Deliberately ignores how the task was implemented — never reads the `## Testing` block, tasks.md, qa.md, earlier reports or the app code, and never fixes anything — so the result shows where the app deviates from the task file the client reads. Saves into .project-meta/qa/<run>/ report.md (every requirement), issues.md (only the requirements that are not met; not created when all are met), findings.md (bugs outside the tasks; not created when there are none) and a PDF copy of each. Use only when the user asks for an independent QA or acceptance of done tasks — «незалежне QA», «QA за <дата>», «перевір задачі з done як QA», «приймання задач X і Y». NOT for testing a change you just made or a /run-tasks plan (that is qa-dev-test) and NOT for a walk through the site without tasks (that is qa-sanity). Never run it on your own initiative.
+name: test-independent
+description: Independent black-box QA of finished tasks against the task text only, WITHOUT fixes — takes tasks from .project-meta/tasks/done/ (every task of a given day — «зроби незалежне QA за 27.11.2026» — or the tasks the user names), copies them to .project-meta/tasks/qa/ as the working set of the run (the originals stay untouched in done/, the user clears the copies afterwards), turns the task description, acceptance criteria and designs into a checklist of requirements and checks every requirement in a real browser through the Playwright MCP. Deliberately ignores how the task was implemented — never reads the `## Testing` block, tasks.md, qa.md, earlier reports or the app code, and never fixes anything — so the result shows where the app deviates from the task file the client reads. Saves into .project-meta/qa/<run>/ report.md (every requirement), issues.md (only the requirements that are not met; not created when all are met), findings.md (bugs outside the tasks; not created when there are none) and a PDF copy of each. Use only when the user asks for an independent QA or acceptance of done tasks — «незалежне QA», «QA за <дата>», «перевір задачі з done як QA», «приймання задач X і Y». NOT for testing a change you just made or a /run-tasks plan (that is test-dev) and NOT for a walk through the site without tasks (that is test-sanity). Never run it on your own initiative.
 ---
 
 # QA Independent
@@ -18,9 +18,9 @@ This is one of three QA processes:
 
 | Skill | What is checked | Expectations come from | On a failure |
 |-------|-----------------|------------------------|--------------|
-| `qa-dev-test` | the change or plan that was just finished | the implementer's scenario: `## Testing`, `qa.md`, the code | fixes the code under test, re-runs |
-| `qa-independent` (this one) | tasks from `done/` | only the task text, AC and designs | records, never fixes |
-| `qa-sanity` | the site or a page, no tasks | general "it works" | records, never fixes |
+| `test-dev` | the change or plan that was just finished | the implementer's scenario: `## Testing`, `qa.md`, the code | fixes the code under test, re-runs |
+| `test-independent` (this one) | tasks from `done/` | only the task text, AC and designs | records, never fixes |
+| `test-sanity` | the site or a page, no tasks | general "it works" | records, never fixes |
 
 If the user asks for one of the other two, stop and use that skill instead.
 
@@ -53,11 +53,11 @@ Use the same filter for every `.md` of a task folder. Find tasks by file name, o
 
 ## Before You Start
 
-Read `<skill dir>/../qa-shared/engine.md` in full (`<skill dir>` — the base directory of this skill) before the first step. It holds the mechanics shared by the three QA skills: the files of a run, preflight, login, the Playwright script, the formats of `issues.md` and `findings.md`, the PDF step and `accounts.md`. The steps below name the engine section they use and add only what is specific to this process.
+Read `<skill dir>/../test-shared/engine.md` in full (`<skill dir>` — the base directory of this skill) before the first step. It holds the mechanics shared by the three QA skills: the files of a run, preflight, login, the Playwright script, the formats of `issues.md` and `findings.md`, the PDF step and `accounts.md`. The steps below name the engine section they use and add only what is specific to this process.
 
 What this process sets for the engine:
 
-- **Process:** `qa-independent`; the run folder is `DD-MM-YYYY-independent-<slug>`. Slug: a run by date → `tasks-DD-MM-YYYY` (the date of the day folder); a run by named tasks → a short summary of their names.
+- **Process:** `test-independent`; the run folder is `DD-MM-YYYY-independent-<slug>`. Slug: a run by date → `tasks-DD-MM-YYYY` (the date of the day folder); a run by named tasks → a short summary of their names.
 - **A check** is one requirement of a task; **the scope** is the requirements of the tasks of this run.
 - **App code:** off limits. Selectors and loaders are learned from the page itself (`browser_snapshot`, `browser_find`).
 - **Data:** by the engine's «Safety on a real backend» — a requirement may need a created entity; it is recorded in `accounts.md`.
@@ -155,7 +155,7 @@ Ukrainian. Written for a reader who does not open the code; UI texts, URLs and r
 
 ```markdown
 # Незалежне QA: <задачі за DD-MM-YYYY | назви задач>
-_Дата: DD-MM-YYYY · Прогін N · процес: qa-independent_
+_Дата: DD-MM-YYYY · Прогін N · процес: test-independent_
 
 **Результат:** ✅ 31 · ❌ 4 · ⚠️ 3 — вимог 38, задач 5
 **Джерело вимог:** лише файли задач і матеріали, на які вони посилаються. Блок `## Testing`, план, попередні звіти й код застосунку не читались.

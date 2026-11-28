@@ -1,6 +1,6 @@
 ---
 name: plan-tasks
-description: Deep task planning with full codebase research, API analysis, component inventory, and blocker detection. Plans the tasks from .project-meta/tasks/todo/ so thoroughly that /run-tasks can execute them without asking the user anything. Produces a detailed implementation plan, with the qa-dev-test setup of every task, that always ends with a QA task compiling the testing instructions of all done tasks into one qa.md and running it in the browser as the plan's single browser test.
+description: Deep task planning with full codebase research, API analysis, component inventory, and blocker detection. Plans the tasks from .project-meta/tasks/todo/ so thoroughly that /run-tasks can execute them without asking the user anything. Produces a detailed implementation plan, with the test-dev setup of every task, that always ends with a QA task compiling the testing instructions of all done tasks into one qa.md and running it in the browser as the plan's single browser test.
 ---
 
 # Task Planning
@@ -118,7 +118,7 @@ For each task that involves UI:
 - Check i18n setup and existing translations structure
 
 #### 3e. Test Accounts
-Every task is run in the browser once, at the end of the plan: the `QA` task of `/run-tasks` runs the testing instructions of all done tasks through the `qa-dev-test` skill, using each task's `Test Setup`. Read `.project-meta/qa/accounts.md` if it exists: which account IDs and roles are available, and the email template for new accounts. Use only IDs and roles in the plan — credentials never leave that file.
+Every task is run in the browser once, at the end of the plan: the `QA` task of `/run-tasks` runs the testing instructions of all done tasks through the `test-dev` skill, using each task's `Test Setup`. Read `.project-meta/qa/accounts.md` if it exists: which account IDs and roles are available, and the email template for new accounts. Use only IDs and roles in the plan — credentials never leave that file.
 
 ### 4. Blocker Analysis
 

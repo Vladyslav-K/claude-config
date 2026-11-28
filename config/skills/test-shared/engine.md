@@ -1,11 +1,11 @@
 # QA Engine
 
-Shared mechanics of the three QA skills: `qa-dev-test`, `qa-independent` and `qa-sanity`. This file is not a skill and is never run on its own.
+Shared mechanics of the three QA skills: `test-dev`, `test-independent` and `test-sanity`. This file is not a skill and is never run on its own.
 
 The skill that sent you here is called **the process skill** below. It decides what is checked, where the expectations come from and what happens with a failed check. This file decides how the browser is driven, where the files go and how the documents look. Where the process skill says something different from this file, the process skill wins.
 
 - `<shared>` — the folder of this file; its scripts are in `<shared>/scripts/`.
-- **A check** — one unit the process skill gives a status to: a scenario step (`qa-dev-test`), a requirement of a task (`qa-independent`), a page or its state (`qa-sanity`).
+- **A check** — one unit the process skill gives a status to: a scenario step (`test-dev`), a requirement of a task (`test-independent`), a page or its state (`test-sanity`).
 - **The scope** — what the run checks: the scenario, the tasks, or the pages the user named.
 
 ## Files
@@ -238,7 +238,7 @@ Ukrainian. The short document the user opens to see what does not work, without 
 
 ```markdown
 # Проблеми: <та сама назва, що в report.md>
-_Дата: DD-MM-YYYY · Прогін N · процес: qa-dev-test | qa-independent | qa-sanity_
+_Дата: DD-MM-YYYY · Прогін N · процес: test-dev | test-independent | test-sanity_
 
 **Не проходить:** ❌ 2 із 41 перевірки · повний звіт — `report.md`
 

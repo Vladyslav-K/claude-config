@@ -1,6 +1,6 @@
 ---
-name: qa-sanity
-description: Sanity check of the running site with NO tasks behind it and WITHOUT fixes — walks through the whole site, one section or one page in a real browser through the Playwright MCP and checks that everything works — pages open, navigation, tabs, filters, search, pagination and modals respond, there are no error screens, failed requests, console errors, garbage in the data or broken layout. By default it changes no data; it creates, edits and deletes test entities only when the user asks for a deep check. Saves into .project-meta/qa/<run>/ report.md (every page), issues.md (only what does not work; not created when everything works), findings.md (observations and things outside the requested scope; not created when there are none) and a PDF copy of each. Use only when the user asks to look over the site or a page in general, with no task or change to verify — «зроби sanity check», «пройдись по сайту», «перевір, що все працює», «sanity сторінки /team», «smoke-тест». NOT for testing a change you just made or a /run-tasks plan (that is qa-dev-test) and NOT for checking done tasks against their requirements (that is qa-independent). Never run it on your own initiative.
+name: test-sanity
+description: Sanity check of the running site with NO tasks behind it and WITHOUT fixes — walks through the whole site, one section or one page in a real browser through the Playwright MCP and checks that everything works — pages open, navigation, tabs, filters, search, pagination and modals respond, there are no error screens, failed requests, console errors, garbage in the data or broken layout. By default it changes no data; it creates, edits and deletes test entities only when the user asks for a deep check. Saves into .project-meta/qa/<run>/ report.md (every page), issues.md (only what does not work; not created when everything works), findings.md (observations and things outside the requested scope; not created when there are none) and a PDF copy of each. Use only when the user asks to look over the site or a page in general, with no task or change to verify — «зроби sanity check», «пройдись по сайту», «перевір, що все працює», «sanity сторінки /team», «smoke-тест». NOT for testing a change you just made or a /run-tasks plan (that is test-dev) and NOT for checking done tasks against their requirements (that is test-independent). Never run it on your own initiative.
 ---
 
 # QA Sanity
@@ -18,19 +18,19 @@ This is one of three QA processes:
 
 | Skill | What is checked | Expectations come from | On a failure |
 |-------|-----------------|------------------------|--------------|
-| `qa-dev-test` | the change or plan that was just finished | the implementer's scenario: `## Testing`, `qa.md`, the code | fixes the code under test, re-runs |
-| `qa-independent` | tasks from `done/` | only the task text, AC and designs | records, never fixes |
-| `qa-sanity` (this one) | the site or a page, no tasks | general "it works" | records, never fixes |
+| `test-dev` | the change or plan that was just finished | the implementer's scenario: `## Testing`, `qa.md`, the code | fixes the code under test, re-runs |
+| `test-independent` | tasks from `done/` | only the task text, AC and designs | records, never fixes |
+| `test-sanity` (this one) | the site or a page, no tasks | general "it works" | records, never fixes |
 
 If the user names tasks, a date of done tasks, or a change that was just made, stop and use the matching skill instead. This skill never reads the task board.
 
 ## Before You Start
 
-Read `<skill dir>/../qa-shared/engine.md` in full (`<skill dir>` — the base directory of this skill) before the first step. It holds the mechanics shared by the three QA skills: the files of a run, preflight, login, the Playwright script, the formats of `issues.md` and `findings.md`, the PDF step and `accounts.md`. The steps below name the engine section they use and add only what is specific to this process.
+Read `<skill dir>/../test-shared/engine.md` in full (`<skill dir>` — the base directory of this skill) before the first step. It holds the mechanics shared by the three QA skills: the files of a run, preflight, login, the Playwright script, the formats of `issues.md` and `findings.md`, the PDF step and `accounts.md`. The steps below name the engine section they use and add only what is specific to this process.
 
 What this process sets for the engine:
 
-- **Process:** `qa-sanity`; the run folder is `DD-MM-YYYY-sanity-<slug>`. Slug: `site` for the whole site, otherwise the section or page (`team-page`, `settings`).
+- **Process:** `test-sanity`; the run folder is `DD-MM-YYYY-sanity-<slug>`. Slug: `site` for the whole site, otherwise the section or page (`team-page`, `settings`).
 - **A check** is a page in one role (with everything that was exercised on it); **the scope** is the pages the user asked for.
 - **App code:** may be read for the page map and the loader selectors only. The code never decides a status: "the code does it on purpose" does not turn a problem into a pass.
 - **Data:** stricter than the engine — by default the run changes nothing (Step 2).
@@ -116,7 +116,7 @@ Ukrainian. Written for a reader who does not open the code; UI texts, URLs and r
 
 ```markdown
 # Sanity check: <весь сайт | сторінка /team | розділ Settings>
-_Дата: DD-MM-YYYY · Прогін N · процес: qa-sanity_
+_Дата: DD-MM-YYYY · Прогін N · процес: test-sanity_
 
 **Результат:** ✅ 16 · ❌ 2 · ⚠️ 1 — сторінок 19
 **Скоуп:** весь сайт · ролі admin, employee
@@ -184,7 +184,7 @@ If the run did not happen (no MCP, the dev server did not start, a login the use
 The engine's «Common Rules», plus:
 
 1. **Never run on your own initiative** — only on the user's explicit request for a sanity check.
-2. **No tasks** — the task board is not read; a request about tasks or a finished change belongs to `qa-independent` or `qa-dev-test`.
+2. **No tasks** — the task board is not read; a request about tasks or a finished change belongs to `test-independent` or `test-dev`.
 3. **No data changes by default** — creating, editing and deleting only in a deep run the user asked for, and only on the run's own entities.
 4. **Never fix** — every problem is recorded and the walk goes on.
 5. **What does not work goes to `issues.md`, what is only doubtful goes to `findings.md`**; a clean site ends with `report.md` alone, and nothing is invented for either document.

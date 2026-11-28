@@ -1,6 +1,6 @@
 ---
-name: qa-dev-test
-description: Developer's own browser test of work that was just finished, WITH fixes — runs the scenario the implementer wrote (the `## Testing` instructions and qa.md of /run-tasks, or an ad-hoc scenario for the change just made) in a real headless Chromium through the Playwright MCP, fixes clear bugs in the code under test and re-runs. Saves into .project-meta/qa/<run>/ report.md (every step with a screenshot), issues.md (only the steps that still fail; not created when everything passes), findings.md (bugs outside the task's scope; not created when there are none) and a PDF copy of each. Called by the QA task of /run-tasks once per plan, covering all done tasks; outside /run-tasks only when the user explicitly asks to test the change being worked on — «протестуй», «перевір у браузері», «прогони тест», «зроби і протестуй». NOT for an independent QA of tasks from done/ against their task text (that is qa-independent) and NOT for a walk through the site without tasks (that is qa-sanity). Never run it on your own initiative.
+name: test-dev
+description: Developer's own browser test of work that was just finished, WITH fixes — runs the scenario the implementer wrote (the `## Testing` instructions and qa.md of /run-tasks, or an ad-hoc scenario for the change just made) in a real headless Chromium through the Playwright MCP, fixes clear bugs in the code under test and re-runs. Saves into .project-meta/qa/<run>/ report.md (every step with a screenshot), issues.md (only the steps that still fail; not created when everything passes), findings.md (bugs outside the task's scope; not created when there are none) and a PDF copy of each. Called by the QA task of /run-tasks once per plan, covering all done tasks; outside /run-tasks only when the user explicitly asks to test the change being worked on — «протестуй», «перевір у браузері», «прогони тест», «зроби і протестуй». NOT for an independent QA of tasks from done/ against their task text (that is test-independent) and NOT for a walk through the site without tasks (that is test-sanity). Never run it on your own initiative.
 ---
 
 # QA Dev Test
@@ -18,9 +18,9 @@ This is one of three QA processes, and the only one that knows how the work was 
 
 | Skill | What is checked | Expectations come from | On a failure |
 |-------|-----------------|------------------------|--------------|
-| `qa-dev-test` (this one) | the change or plan that was just finished | the implementer's scenario: `## Testing`, `qa.md`, the code | fixes the code under test, re-runs |
-| `qa-independent` | tasks from `done/` | only the task text, AC and designs | records, never fixes |
-| `qa-sanity` | the site or a page, no tasks | general "it works" | records, never fixes |
+| `test-dev` (this one) | the change or plan that was just finished | the implementer's scenario: `## Testing`, `qa.md`, the code | fixes the code under test, re-runs |
+| `test-independent` | tasks from `done/` | only the task text, AC and designs | records, never fixes |
+| `test-sanity` | the site or a page, no tasks | general "it works" | records, never fixes |
 
 If the user asks for one of the other two, stop and use that skill instead.
 
@@ -32,11 +32,11 @@ If the user asks for one of the other two, stop and use that skill instead.
 
 ## Before You Start
 
-Read `<skill dir>/../qa-shared/engine.md` in full (`<skill dir>` — the base directory of this skill) before the first step. It holds the mechanics shared by the three QA skills: the files of a run, preflight, login, the Playwright script, the formats of `issues.md` and `findings.md`, the PDF step and `accounts.md`. The steps below name the engine section they use and add only what is specific to this process.
+Read `<skill dir>/../test-shared/engine.md` in full (`<skill dir>` — the base directory of this skill) before the first step. It holds the mechanics shared by the three QA skills: the files of a run, preflight, login, the Playwright script, the formats of `issues.md` and `findings.md`, the PDF step and `accounts.md`. The steps below name the engine section they use and add only what is specific to this process.
 
 What this process sets for the engine:
 
-- **Process:** `qa-dev-test`; the run folder is `DD-MM-YYYY-dev-test-<slug>`. Slug: QA pass of `/run-tasks` → `<goal-summary>`; ad-hoc → `<short-summary>`.
+- **Process:** `test-dev`; the run folder is `DD-MM-YYYY-dev-test-<slug>`. Slug: QA pass of `/run-tasks` → `<goal-summary>`; ad-hoc → `<short-summary>`.
 - **A check** is a step of the scenario; **the scope** is the task or the plan under test.
 - **App code:** may be read — the scenario and the selectors rely on it.
 - **Data:** by the engine's «Safety on a real backend».
@@ -98,7 +98,7 @@ Ukrainian. Steps are written for a reader who does not open the code; UI texts, 
 
 ```markdown
 # QA: <назва задачі або флоу>
-_Дата: DD-MM-YYYY · Прогін N · процес: qa-dev-test_
+_Дата: DD-MM-YYYY · Прогін N · процес: test-dev_
 
 **Результат:** ✅ 7 · ❌ 1 · ⚠️ 2
 **Сценарій:** `done/MM-YYYY/DD-MM-YYYY/qa.md` | ad-hoc (нижче)
@@ -168,4 +168,4 @@ The engine's «Common Rules», plus:
 1. **Never run on your own initiative** — only from `/run-tasks` or on the user's explicit request.
 2. **Fix only the code under test and only when the cause is named**; everything else is a question to the user.
 3. **`issues.md` shows what still fails** — a step fixed during the run is not in it; no ❌ left → no file.
-4. **Not the independent QA** — this process trusts the implementer's scenario. Checking tasks against their task text is `qa-independent`; a walk through the site without tasks is `qa-sanity`.
+4. **Not the independent QA** — this process trusts the implementer's scenario. Checking tasks against their task text is `test-independent`; a walk through the site without tasks is `test-sanity`.

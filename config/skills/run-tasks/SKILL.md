@@ -1,6 +1,6 @@
 ---
 name: run-tasks
-description: Execute the next available task from .project-meta/tasks/tasks.md without re-asking what the plan already answers, save its testing instructions into the task file, move the finished task to .project-meta/tasks/done/MM-YYYY/DD-MM-YYYY/, then enter testing/fixing mode. Regular tasks are not run in the browser: the last task of the plan (QA) compiles the testing instructions of all done tasks into one qa.md for QA and runs it with /test-dev as the plan's single browser pass. Does NOT continue to the next task.
+description: "Execute the next available task from .project-meta/tasks/tasks.md without re-asking what the plan already answers, save its testing instructions into the task file, move the finished task to .project-meta/tasks/done/MM-YYYY/DD-MM-YYYY/, then enter testing/fixing mode. Regular tasks are not run in the browser: the last task of the plan (QA) compiles the testing instructions of all done tasks into one qa.md for QA and runs it with /test-dev as the plan's single browser pass. Does NOT continue to the next task."
 ---
 
 # Task Execution (Single Task Mode)

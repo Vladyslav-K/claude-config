@@ -42,6 +42,11 @@ What this process sets for the engine:
 - **Data:** by the engine's «Safety on a real backend».
 - **A failed check:** Step 5 of this skill.
 
+## Mode
+
+- **In thread** — the scenario holds one scenario (one `###` block of `qa.md`, or an ad-hoc scenario without groups): Steps 1–6 as written; this thread runs every script and reviews every screenshot.
+- **Runner** — two or more scenarios: Steps 1–3, 5 and 6 stay in this thread, and Step 4 goes by «Runner Mode» — one `qa-runner` subagent per unit, one at a time. The screenshots, scripts and snapshots of a unit stay in its runner's context, and this thread keeps a short summary per unit, so a big plan does not fill this context.
+
 ---
 
 ## Step 1: Preflight
@@ -63,32 +68,66 @@ The scenario uses the one format shared by `## Testing`, `qa.md` and this skill:
 ```
 
 - QA pass of `/run-tasks` — take the scenario as given; add the `Test Setup` of every task the scenario covers (passed by the caller, or from `tasks.md`) to the prerequisites of its scenarios. Scenarios that cover `visual` / `mixed` tasks get the design comparison (engine, «Run», item 9) against the design material of the task.
-- Ad-hoc — write the scenario first, in this format, into the «Сценарій» section of `report.md`. Every step relies on behaviour you saw in the code; cover the edge cases of the change (empty state on first visit, errors, validation, roles, direct URL), not only the happy path.
+- Ad-hoc — write the scenario first, in this format, into the «Сценарій» section of `report.md` (in runner mode — of `parts/_head.md`, see «Runner Mode», «Documents»). Every step relies on behaviour you saw in the code; cover the edge cases of the change (empty state on first visit, errors, validation, roles, direct URL), not only the happy path.
 - If the scenario itself is wrong (the code follows the requirements, the step does not) — correct the scenario (and the `## Testing` subsection it came from) instead of the code, and name it in the report.
 
 ## Step 3: Log In
 
-Engine, «Log In».
+Engine, «Log In». In runner mode, log in every account the run needs here and save its session to `.auth/`: a runner cannot ask the user for a code.
 
 ## Step 4: Run
 
-Engine, «Run»: one Playwright script per scenario, statuses from the returned values and from the screenshots, findings outside the task's scope into `findings.md` right away. Responsive steps when the task has responsive requirements.
+Engine, «Run»: one script file per scenario on the runtime, statuses from `expect` and from the screenshots, findings outside the task's scope into `findings.md` right away. Responsive steps when the task has responsive requirements. In runner mode — «Runner Mode» below.
 
 ## Step 5: Failures
 
 For every ❌, after the repeat from the engine's «A Failed Check»:
 
-1. Find where the problem is born and name the cause: the code under test, a pre-existing bug outside it, the backend, test data, the environment, or a wrong scenario.
+1. Find where the problem is born and name the cause: the code under test, a pre-existing bug outside it, the backend, test data, the environment, or a wrong scenario. In runner mode the ❌ comes from a runner's summary: open its fail screenshot and the code at the cause it named, and confirm the cause yourself before any fix; a re-run is a new runner for the unit («Runner Mode»).
 2. **Code under test, the fix is clear and inside the task's scope** → fix it, run `format` and `check-errors` (full output), re-run the scripts of the failed scenario and of the scenarios that touch the same code, record the run in «Історія прогонів». After 3 unsuccessful fix attempts for the same failure — stop and ask.
 3. **Anything else** (backend, pre-existing bug, unclear expectation, scope change) → ask via AskUserQuestion: what you saw, the cause with evidence, the options (fix now / leave as a known issue / change the expectation). Record the answer where the caller keeps decisions (for `/run-tasks` — `Decisions` of the broken task in `tasks.md`). A step that stays ❌ after the answer goes to `issues.md` with its cause and the user's answer, whatever the cause — a failed step of the scenario is never moved to `findings.md`.
 4. Stop the dev server by the engine's «Stop the Dev Server» once the run (with its fixes) is finished.
 
 ## Step 6: Documents and PDF
 
-1. Bring `report.md` to its final state by the template below.
+1. Bring `report.md` to its final state by the template below (in runner mode — «Runner Mode», «Documents»).
 2. **`issues.md`** — engine, «issues.md»: one entry per step that is still ❌ after Step 5. Every step passes → no `issues.md`; delete the one left by a previous run together with `issues.pdf`.
 3. **`findings.md`** — engine, «findings.md»: it already holds what you wrote during the run. Nothing was found outside the scope → there is no file, and none is created now.
 4. **PDF** — engine, «PDF».
+
+---
+
+## Runner Mode
+
+Every runner works through the session's one Playwright MCP — one browser, one tab. So **only one runner works at a time**: the next one starts only after the notification that the previous one finished, and this thread does not touch the browser while a runner works. Two runners at once would click in the same tab.
+
+**Units.** One unit is one scenario of the file, ID `sNN` by its number (`s01`, `s02`). Neighbouring scenarios of up to ~4 steps each may share a unit of up to ~12 steps: the unit takes the ID of its first scenario, and each scenario keeps its own prefix. Steps are numbered `<scenario>.<step>` (`3.2`). Screenshots are `screens/sNN-MM-<slug>.png` (the runtime's `prefix: 'sNN-'`), scripts `scripts/sNN-<slug>.js`, the scenario's part of «Кроки» `parts/sNN.md`.
+
+**Before the first runner** (this thread):
+1. Steps 1–3: preflight with the runtime installed, the scenario split into units, every account logged in with its session in `.auth/`.
+2. Look up the selectors of the project's loader, spinner and skeleton components in the code once; every brief passes them as `loaders`.
+3. `mkdir -p .project-meta/qa/<run>/parts .project-meta/qa/<run>/scripts`.
+
+**Brief** — the Agent tool with `subagent_type: "qa-runner"`. The runner knows only what the brief says:
+- the project root, the app URL and API host, the path of `engine.md` (`<skill dir>/../test-shared/engine.md`), the run folder `<run>` and the run number;
+- the unit's ID and its scenario text as is, with its prerequisites and the `Test Setup` of the tasks it covers;
+- the accounts by ID, `loaders`, what the run may do with data (engine «Safety on a real backend» and the Test Setup);
+- for `visual` / `mixed` tasks — the design material and the design comparison;
+- for a re-run — «перепрогін після фіксу: <що змінено>».
+
+**After each runner** only its summary is read. `parts/*.md` and the screenshots of passed steps are not opened in this thread: the runner already reviewed them, and its ✅ counts as observed.
+- ❌ with a clear cause in the code under test → Step 5 right away, before the next runner. The re-run of the unit, and of the units that touch the same code, is a new runner with «перепрогін».
+- ❌ with any other cause → note it and go on. The questions go to the user in one batch after the last unit (AskUserQuestion, up to 4 per call), and the answers are applied by Step 5.
+- A blocker (a login that needs a code, a dev server that stopped answering) → solve it before the next runner; the queue does not go past it.
+
+**Re-run of a unit:** the runner empties only `screens/sNN-*`, reuses `scripts/sNN-*.js` and rewrites `parts/sNN.md`. «Історія прогонів» gets a row «перепрогін sNN після фіксу …».
+
+**Documents** (Step 6):
+- `report.md` — this thread writes the header and the «Сценарій» section (ad-hoc) into `parts/_head.md`, ending with the `## Кроки` heading, and the sections after «Кроки» into `parts/_tail.md`, from the summaries. A later run of the same folder takes the earlier rows of «Історія прогонів» from the existing `report.md` (`sed -n '/^## Історія прогонів/,$p' report.md`). Then the file is glued without reading the parts:
+  `cd .project-meta/qa/<run> && cat parts/_head.md parts/s*.md parts/_tail.md > report.md && rm parts/_head.md parts/_tail.md`
+- `issues.md` — from the ❌ blocks of the summaries; they are complete, the parts are not opened.
+- `findings.md` — already written by the runners.
+- `parts/` and `scripts/` stay in the run folder for later re-runs; the PDF converts only `report.md`, `issues.md` and `findings.md`.
 
 ---
 
@@ -141,7 +180,7 @@ _Дата: DD-MM-YYYY · Прогін N · процес: test-dev_
 | 2 | DD-MM-YYYY | ✅ 7 | фікс параметра search |
 ```
 
-Omit empty sections.
+Omit empty sections. In runner mode the steps are numbered `<scenario>.<step>` (`### 3.2 Пошук ❌`, `![3.2](screens/s03-02-search.png)`), and issues.md names them the same way («У звіті: крок 3.2»).
 
 ## Output to the Caller
 
@@ -149,6 +188,7 @@ Close the skill with a short block in Ukrainian that the caller puts into its fi
 
 ```
 QA dev-test: ✅ 7 · ❌ 0 · ⚠️ 2 — .project-meta/qa/<run>/report.md
+Режим: <в потоці | runner — N юнітів, M перепрогонів>
 Не проходить: <N — .project-meta/qa/<run>/issues.md, коротко по кожній | "проблем немає, issues.md не створено">
 Виправлено під час тесту: <коротко, або "нічого">
 Чекає рішення: <❌, які лишились, або "нічого">
@@ -169,3 +209,4 @@ The engine's «Common Rules», plus:
 2. **Fix only the code under test and only when the cause is named**; everything else is a question to the user.
 3. **`issues.md` shows what still fails** — a step fixed during the run is not in it; no ❌ left → no file.
 4. **Not the independent QA** — this process trusts the implementer's scenario. Checking tasks against their task text is `test-independent`; a walk through the site without tasks is `test-sanity`.
+5. **Runner mode: one runner at a time** — every runner works in the session's one browser; the next starts only after the previous one's notification, and this thread does not touch the browser in between.

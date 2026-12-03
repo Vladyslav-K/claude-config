@@ -74,14 +74,15 @@ Engine, «Preflight» and «Log In». The warm-up takes the paths of the map.
 
 ## Step 5: Run
 
-Engine, «Run». One script per group of pages (a section, a role); a step is a page state worth a screenshot — the page after load, each tab, an open modal, the result of a filter. Pages are independent checks: a failed page does not stop the script.
+Engine, «Run». One script per group of pages (a section, a role); a step is a page state worth a screenshot — the page after load, each tab, an open modal, the result of a filter. Pages are independent checks: a failed page does not stop the script (`continueOnError: true`).
 
-Extend the skeleton's collection so that every script also returns:
+Every script sets `track: ['requestfailed', 'mutations']`, so the runtime also returns:
 
-- uncaught exceptions — `page.on('pageerror', …)`;
-- failed requests — `page.on('requestfailed', …)`, without the ones the navigation itself aborted;
+- uncaught exceptions — collected always;
+- failed requests, without the ones a navigation aborted (`ERR_ABORTED`);
 - requests with a method other than GET (method and URL) — for the guard of Step 2;
-- per page: whether the document is wider than the viewport, the images with `naturalWidth === 0`, and the garbage strings of Step 4, item 2 found in the visible text.
+
+and `read` of every page returns whether the document is wider than the viewport, the images with `naturalWidth === 0`, and the garbage strings of Step 4, item 2 found in the visible text.
 
 Status of a page: ✅ — everything of Step 4 that applies was exercised and nothing failed; ❌ — at least one thing failed, each named; ⚠️ — the page or a part of it could not be checked, with the reason (no data, needs a code or an email, only irreversible actions).
 

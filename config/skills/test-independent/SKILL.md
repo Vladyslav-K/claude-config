@@ -123,7 +123,7 @@ Engine, «Log In». The roles are the ones the tasks name; a task without a role
 
 Engine, «Run», with the black-box differences:
 
-- **Requirements grouped by page or flow** form one script; unrelated requirements are independent checks and go on after a failure.
+- **Requirements grouped by page or flow** form one script; unrelated requirements are independent checks and go on after a failure (`continueOnError: true`).
 - **Selectors and loaders only from the page**: one `browser_snapshot` per page before its script, `browser_find` for a single element. UI texts quoted in the task are used exactly — a text that is not found as written is evidence, not a reason to search for a similar one.
 - **Reaching the feature.** If the feature cannot be found from the navigation, the URL in the task or the pages around it: the task names its entry point and it is not there → ❌; the task is silent about it → ⚠️ «не знайшов, як дістатись» with where you looked. Preconditions the app needs and nobody documented (seed data, a feature flag, a hidden menu) are named the same way — the user answers and asks for a re-run.
 - **Status by the quote.** Compare what the browser shows with the quoted words: an exact text differs by a word, a column is missing, an element is in another place than the design shows — ❌. "Close enough" and "works in another way" are ❌ with the difference described; the user decides whether it matters.

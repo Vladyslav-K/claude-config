@@ -15,6 +15,7 @@ The skill that sent you here is called **the process skill** below. It decides w
 ├── accounts.md                  # Test accounts and created entities (user + you)
 ├── .auth/<account-id>.json      # Saved browser sessions, one per account
 ├── _artifacts/                  # MCP output dir (files saved without an explicit name)
+├── _runtime/qa-runtime.js       # Copy of <shared>/scripts/qa-runtime.js made by «Preflight»
 └── MM-YYYY/                     # Month folder: groups the runs created in that month
     └── DD-MM-YYYY-<process>-<slug>/   # One folder per run
         ├── report.md            # Every check of the run with its status and screenshot
@@ -24,12 +25,13 @@ The skill that sent you here is called **the process skill** below. It decides w
         ├── issues.pdf
         ├── findings.pdf
         ├── findings/NN-<slug>.png  # Screenshots for findings.md
+        ├── scripts/NN-<slug>.js    # Scenario scripts («Run»); a re-run calls the same file
         └── screens/01-<step>.png   # Screenshots of the checks (report.md and issues.md)
 ```
 
 - **`<run>`** everywhere is the path `MM-YYYY/DD-MM-YYYY-<process>-<slug>` relative to `.project-meta/qa/`, e.g. `10-2026/05-10-2026-dev-test-feedback-fixes`. The month folder is the month of the run folder's date (`05-10-2026` → `10-2026`).
 - **`<process>`** names the QA process that made the folder: `dev-test`, `independent` or `sanity`. The process skill says how `<slug>` is built; it is lowercase English kebab-case. The date is the day the folder was created, in DD-MM-YYYY (`currentDate` `2026-09-25` → `25-09-2026`); every other date in the QA skills uses the same format.
-- **Re-run** of the same run (after a fix, on another day — even in another month) reuses its existing folder where it already lies, including an older folder without `<process>` in its name: empty `screens/` first, then write the new run. `report.md` and `issues.md` describe the latest run; `report.md` keeps one line per previous run in «Історія прогонів». `findings.md` and `findings/` are never emptied: new findings are appended (see «findings.md»). The PDFs are made again from the updated `.md` files.
+- **Re-run** of the same run (after a fix, on another day — even in another month) reuses its existing folder where it already lies, including an older folder without `<process>` in its name: empty `screens/` first, then write the new run. `scripts/` is kept: the re-run calls the same files, edited only where the scenario or a selector changed. `report.md` and `issues.md` describe the latest run; `report.md` keeps one line per previous run in «Історія прогонів». `findings.md` and `findings/` are never emptied: new findings are appended (see «findings.md»). The PDFs are made again from the updated `.md` files.
 - `.project-meta/` is in the user's global gitignore on the host. `.auth/` and `accounts.md` hold live credentials and tokens, and screenshots show real data of the environment: never copy them anywhere else. The PDFs embed the screenshots and carry the same data.
 
 ---
@@ -49,6 +51,8 @@ The skill that sent you here is called **the process skill** below. It decides w
    printf '%s\n' /items /items/new /settings | xargs -P 4 -I{} curl -s -o /dev/null --max-time 120 -w '%{http_code} {} %{time_total}s\n' 'http://localhost:<port>{}'
    ```
    Only plain page paths: no query strings, tokens, magic links, API endpoints or any URL whose GET changes data. A dynamic segment (`/items/[id]`) only with an ID that is already known.
+6. **Runtime.** The scripts of «Run» call a runtime that lives on the page. The MCP reads script files only inside the project and its output dir, so copy the runtime into the project first — `mkdir -p .project-meta/qa/_runtime && cp <shared>/scripts/qa-runtime.js .project-meta/qa/_runtime/` — and install it with `browser_run_code_unsafe` and `filename: ".project-meta/qa/_runtime/qa-runtime.js"` (no open page is needed); the call returns `"qa runtime installed"`. The runtime survives navigation and `browser_set_storage_state`. A script that returns `{ error: 'qa runtime missing' }` (a new tab, the browser was closed) → install it again and repeat the script.
+   If the response of this call has a «Ran Playwright code» section, the MCP runs without `--codegen none` and echoes every script back into the context: go on, and name it in the output.
 
 ## Log In
 
@@ -61,143 +65,71 @@ The skill that sent you here is called **the process skill** below. It decides w
 
 ## Run
 
-Most of the run time is the model's turn after every tool call, so a scenario runs as one Playwright script in one call instead of one call per click. The step-by-step tools are for learning a page before its script and for diagnosing a failure. «A scenario» here is a group of checks that share a page or a flow.
+Most of the run time is the model's turn after every tool call, and most of the context is what the calls carry. So a scenario runs as one script in one call instead of one call per click, the script carries only its steps (the waits, marks and error collection come from the runtime of «Preflight», item 6), and it returns only what the statuses need. The step-by-step tools are for learning a page before its script and for diagnosing a failure. «A scenario» here is a group of checks that share a page or a flow.
 
-1. **Selectors first.** Take roles, labels and texts from the scenario or the requirement (UI texts are exact). When the process skill allows reading the app code, also from the code under test. If that is not enough, or the code is off limits — one `browser_snapshot` of the page, or `browser_find` for a single element. Prefer `getByRole`, `getByLabel`, `getByText`.
-2. **One script per scenario** — `browser_run_code_unsafe` with `code`, built on the skeleton below. The script:
-   - runs the steps in order; after every step it waits for the page to settle (`settle` in the skeleton: loaders gone, finite animations finished), then saves `screens/NN-<step-slug>.png` by an absolute path (project root + `.project-meta/qa/<run>/screens/`) with `animations: 'disabled'`, and with `fullPage: true` when the checked content is below the fold; the numbering is continuous through the whole run;
-   - shows on every screenshot where the step acted: the skeleton draws a mouse arrow at the point the step clicked or hovered, and no arrow in a step that did not. Keyboard and form actions (`fill`, `pressSequentially`, `press`, `selectOption`, `setInputFiles`) do not move the arrow, so after them the step calls `mark(locator)` with their target, and the screenshot gets a red frame around it;
-   - before the first script, adds the selectors of the project's own loader, spinner and skeleton components to `loaders`: look them up in the code when the process skill allows reading it, otherwise learn them from the page itself (an element reported in `pending`, or a loader visible on a screenshot and found with `browser_find`); an element that is not a loader but matches `loaders` (it stays in `pending` on a finished page) is excluded from the selector, otherwise every step waits 10 s for it;
-   - returns for every step what it actually saw: URL, the checked texts, counts, field values, visible / disabled states, and `pending` — what was still loading or animating when `settle` gave up;
-   - collects console errors and responses with status ≥ 400 through `page.on` and returns them;
-   - stops at the first failed step and returns its error and a `-fail` screenshot, because later steps depend on it; independent checks (a list of pages, roles or unrelated requirements) go on after a failure;
+1. **Selectors first.** Take roles, labels and texts from the scenario or the requirement (UI texts are exact). When the process skill allows reading the app code, also from the code under test. If that is not enough, or the code is off limits — `browser_find` for a single element, or `browser_snapshot` limited to the region under test with `target` (or `depth`); a snapshot of the whole page only when nothing narrower works. Prefer `getByRole`, `getByLabel`, `getByText`.
+2. **One script per scenario**, written with `Write` to `.project-meta/qa/<run>/scripts/NN-<scenario-slug>.js` (`NN` — the number of its first step) and run with `browser_run_code_unsafe` and `filename` (that path, relative to the project root) instead of `code`. A re-run is the same call; a fix of a selector is an `Edit` of the file, not a new script. The script is built as in the example below and calls the runtime, which:
+   - runs the steps in order; after every step waits for the page to settle (loaders gone, finite animations finished), then saves `NN-<step-slug>.png` into `dir` — the absolute path of `screens/` (project root + `.project-meta/qa/<run>/screens`) — with `animations: 'disabled'`, and with `fullPage: true` when the step sets it (the checked content is below the fold); the numbering is continuous through the whole run;
+   - shows on every screenshot where the step acted: a mouse arrow at the point the step clicked or hovered, and no arrow in a step that did not. Keyboard and form actions (`fill`, `pressSequentially`, `press`, `selectOption`, `setInputFiles`) do not move the arrow, so after them the step calls `mark(locator)` with their target, and the screenshot gets a red frame around it;
+   - waits for its default loader selectors plus `loaders` — the selectors of the project's own loader, spinner and skeleton components: look them up in the code before the first script when the process skill allows reading it, otherwise learn them from the page itself (an element reported in `pending`, or a loader visible on a screenshot and found with `browser_find`). An element that is not a loader but matches them (it stays in `pending` on a finished page) goes to `ignore`, otherwise every step waits 10 s for it;
+   - compares what the step's `read` returned with its `expect` and returns only `{ n, shot, ok: true }` for a step that matched; a mismatch returns `ok: false`, the URL and, per key, the expected and the actual value; a step without `expect` returns its `actual` and URL. Long strings, long lists and deep nesting are clipped, so `read` returns the checked values, not whole tables. `pending` lists what was still loading or animating when the wait gave up;
+   - collects console errors, uncaught exceptions and responses with status ≥ 400, deduplicated with a count; `track: ['requestfailed']` adds failed requests (except `ERR_ABORTED`), `track: ['mutations']` the requests other than GET, HEAD and OPTIONS;
+   - stops at the first step that throws and returns its error and a `-fail` screenshot, because later steps depend on it; independent checks (a list of pages, roles or unrelated requirements) set `continueOnError: true` and go on after a failure.
+
+   The script itself:
    - fits in about a minute: every wait has an explicit timeout of up to 10 s, navigation up to 30 s; a longer scenario is split into several scripts by its steps. A call that runs over 120 s is moved to the background by Claude Code — do not touch the browser until its notification arrives;
    - never contains passwords or tokens — the session comes from «Log In»; a native `confirm` / `alert` is handled with `page.once('dialog', (d) => d.accept())` before the action that opens it.
-3. **Statuses from the result.** Compare every step's actual values with what is expected: ✅ / ❌ come from this comparison, not from the script finishing without an error. A step the script did not reach is not ✅. A step with a non-empty `pending` is not ✅ until a re-take shows the finished state.
-4. **Screenshot review.** After every script, open every screenshot it saved with `Read` before giving any status: the returned values alone are not evidence. A step is ✅ only when both its values and its screenshot match the expectation. A screenshot with a loader or skeleton, a half-transparent modal or overlay, an empty block where content is expected, or a state that differs from the returned values was taken too early: find the signal the step missed (wait for the content itself, add the loader to `loaders`), fix the script and re-take the step. The same picture after the fix means the app never finishes → ❌ with the cause. The arrow and the red frame are the script's own marks, not part of the app: check that they sit on the step's target; a step that typed, selected or uploaded and has no frame is missing `mark`. Screenshots from the interactive tools carry no marks and are reviewed the same way.
-5. **Script error or ❌.** Take `browser_snapshot` of the current state and continue this scenario step by step with the interactive tools (`browser_click`, `browser_fill_form`, …, `browser_take_screenshot` into the same numbering), then go to «A Failed Check». A wrong selector is a script bug, not an app ❌: fix the selector and re-run the script from the failed step.
+3. **Statuses from the result.** Put the scenario's expectation of every step into `expect` — an exact value, a RegExp for a text that must contain something, or a function `(actual) => boolean` for anything else — then ✅ / ❌ come from this comparison, not from the script finishing without an error. A step without `expect` is compared by you with its returned `actual`. A step the script did not reach is not ✅. A step with a non-empty `pending` is not ✅ until a re-take shows the finished state.
+4. **Screenshot review.** After every script, open every screenshot it saved with `Read` before giving any status: the returned values alone are not evidence. A step is ✅ only when both its values and its screenshot match the expectation. A screenshot with a loader or skeleton, a half-transparent modal or overlay, an empty block where content is expected, or a state that differs from the returned values was taken too early: find the signal the step missed (wait for the content itself, add the loader to `loaders`), fix the script file and re-take the step. The same picture after the fix means the app never finishes → ❌ with the cause. The arrow and the red frame are the runtime's own marks, not part of the app: check that they sit on the step's target; a step that typed, selected or uploaded and has no frame is missing `mark`. Screenshots from the interactive tools carry no marks and are reviewed the same way.
+5. **Script error or ❌.** Take `browser_snapshot` of the current state (with `target` when the problem is in one region) and continue this scenario step by step with the interactive tools (`browser_click`, `browser_fill_form`, …, `browser_take_screenshot` into the same numbering), then go to «A Failed Check». A wrong selector is a script bug, not an app ❌: fix the selector in the script file and re-run it.
 6. **No fixed waits.** Never `browser_wait_for` with `time`, never `page.waitForTimeout` or polling loops with sleeps. Playwright actions already wait for their element. Wait for a concrete signal: `browser_wait_for` with `text` / `textGone`; in scripts `locator.waitFor()`, `page.waitForURL()`, `page.waitForResponse()`. Wait for the content the step checks, not for its container: a dialog, a section or a page shell appears before its data, and Playwright counts an element with `opacity: 0` as visible, so a wait for a dialog resolves on the first frame of its fade-in.
 7. **Console and network.** The errors the script returned, plus, for steps done with the interactive tools, `browser_console_messages` with `level: "error"` and `browser_network_requests` for the API host. Unexpected errors and 4xx/5xx go to the report even if every check passed; errors that do not belong to the scope also go to `findings.md`.
 8. **Findings outside the scope.** Anything broken or suspicious you notice along the way that is not one of the run's checks (a bug on a neighbouring page, a broken layout, a wrong text, a failing request of another feature) goes to `findings.md` right away, before the next step — with a screenshot in `findings/`. Do not fix it and do not skip it.
-9. **Design comparison** (when the process skill asks for it): screenshot at the design's viewport without marks — the step does not call `mark` and ends its `act` with `await page.screencast.hideActions()` (the next step turns the arrow back on) — open it with `Read` and compare with the design material; list every visible difference. Call it a visual comparison, not a pixel diff.
+9. **Design comparison** (when the process skill asks for it): screenshot at the design's viewport without marks — the step sets `clean: true` and does not call `mark` — open it with `Read` and compare with the design material; list every visible difference. Call it a visual comparison, not a pixel diff.
 10. **Responsive:** repeat the relevant steps at 390×844 for mobile and 768×1024 for tablet when the scope asks for it — `page.setViewportSize()` inside the script or `browser_resize` — then restore 1440×900.
 11. **Statuses:** ✅ — observed as expected; ❌ — observed differently; ⚠️ — not checked, with the reason (needs an email, a code the user did not send, a third-party service, data the environment lacks). Never mark ✅ what you did not see.
 12. `browser_close` when the run is finished.
 
-Script skeleton — replace the steps and extend `loaders`, keep `settle`, the marks (`showCursor`, `mark`, `drawFrame`), the error collection and the `finally`. A step is `act` (actions and the wait for its content) plus `read` (the values to return); `read` runs after `settle`, so the values and the screenshot show the same state:
+Script — the file holds only the steps; the waits, marks, error collection and clipping come from the runtime. A step is `act` (actions and the wait for its content), `read` (the values to check; it runs after the page settled, so the values and the screenshot show the same state) and `expect`:
 
 ```js
 async (page) => {
-  const dir = '<project root>/.project-meta/qa/<run>/screens';
-  const steps = [];
-  const errors = [];
-  const onConsole = (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`);
-  const onResponse = (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.request().method()} ${r.url()}`);
-  page.on('console', onConsole);
-  page.on('response', onResponse);
-  // Draws an arrow at the point of the last click or hover; duration 0 adds no delay to actions.
-  const showCursor = () =>
-    page.screencast.showActions({ cursor: 'pointer', duration: 0, style: { title: 'display: none' } });
-  // Keyboard and form actions do not move the arrow, so their target gets a frame on the step's screenshot.
-  let target = null;
-  let frame = null;
-  const mark = (locator) => (target = locator);
-  const drawFrame = async () => {
-    if (!target || !(await target.count())) return;
-    const b = await target.first().boundingBox({ timeout: 1000 }).catch(() => null);
-    if (!b) return;
-    frame = await page.screencast.showOverlay(
-      `<div style="position:absolute;left:${b.x - 4}px;top:${b.y - 4}px;width:${b.width + 8}px;height:${b.height + 8}px;outline:3px solid #e11d48;border-radius:4px"></div>`,
-    );
-  };
-  const loaders = page
-    .locator(
-      '[aria-busy="true"], [role="progressbar"]:not([aria-valuenow]), .animate-spin, [data-slot="skeleton"], [class*="skeleton" i], [class*="spinner" i], [class*="loader" i]',
-    )
-    .filter({ visible: true });
-  // Infinite animations (spinners, pulsing dots) never finish, so only finite ones are awaited.
-  const animationsDone = () =>
-    document
-      .getAnimations()
-      .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity);
-  // UI libraries often start an enter transition one or two frames after mount.
-  const nextFrames = () =>
-    page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const settle = async () => {
-    const pending = [];
-    await nextFrames();
-    const loaded = await loaders
-      .first()
-      .waitFor({ state: 'hidden', timeout: 10000 })
-      .then(() => true, () => false);
-    if (!loaded) {
-      pending.push(
-        ...(await loaders.evaluateAll((els) =>
-          els.map((e) => `loader <${e.tagName.toLowerCase()} class="${e.getAttribute('class') ?? ''}">`),
-        )),
-      );
-    }
-    await nextFrames();
-    const animated = await page
-      .waitForFunction(animationsDone, null, { timeout: 5000 })
-      .then(() => true, () => false);
-    if (!animated) pending.push('finite animations still running');
-    return pending;
-  };
-  let current = { n: 0, slug: '' };
-  const shot = (name) =>
-    page.screenshot({ path: `${dir}/${String(current.n).padStart(2, '0')}-${name}.png`, animations: 'disabled' });
-  const step = async (n, slug, act, read) => {
-    current = { n, slug };
-    // The arrow comes back only when this step clicks or hovers, so it never points at an earlier step's target.
-    await page.screencast.hideActions();
-    await showCursor();
-    await frame?.dispose();
-    frame = null;
-    target = null;
-    await act();
-    const pending = await settle();
-    const actual = await read();
-    await drawFrame();
-    await shot(slug);
-    steps.push({ n, url: page.url(), actual, pending });
-  };
-  try {
-    await step(
-      1,
-      'items-list',
-      async () => {
-        await page.goto('http://localhost:3000/items', { timeout: 30000 });
-        await page.getByRole('row').nth(1).waitFor({ timeout: 10000 });
-      },
-      async () => ({ columns: await page.locator('thead th').allInnerTexts() }),
-    );
-    await step(
-      2,
-      'search',
-      async () => {
-        const response = page.waitForResponse((r) => r.url().includes('search=abc'), { timeout: 10000 });
-        const search = page.getByPlaceholder('Search');
-        await search.fill('abc');
-        mark(search);
-        await response;
-      },
-      async () => ({ rows: await page.getByRole('row').allInnerTexts() }),
-    );
-  } catch (e) {
-    await shot(`${current.slug}-fail`).catch(() => {});
-    steps.push({ n: current.n, url: page.url(), error: e.message.split('\n')[0] });
-  } finally {
-    await frame?.dispose().catch(() => {});
-    await page.screencast.hideActions().catch(() => {});
-    page.off('console', onConsole);
-    page.off('response', onResponse);
-  }
-  return { steps, errors };
+  if (!page.__qa) return { error: 'qa runtime missing' };
+  return page.__qa.scenario(
+    { dir: '<project root>/.project-meta/qa/<run>/screens', loaders: ['.app-loader'] },
+    async ({ step, mark }) => {
+      await step(1, 'items-list', {
+        act: async () => {
+          await page.goto('http://localhost:3000/items', { timeout: 30000 });
+          await page.getByRole('row').nth(1).waitFor({ timeout: 10000 });
+        },
+        read: async () => ({ columns: await page.locator('thead th').allInnerTexts() }),
+        expect: { columns: ['Name', 'Status', 'Owner', 'Created', 'Updated', 'Actions'] },
+      });
+      await step(2, 'search', {
+        act: async () => {
+          const response = page.waitForResponse((r) => r.url().includes('search=abc'), { timeout: 10000 });
+          const search = page.getByPlaceholder('Search');
+          await search.fill('abc');
+          mark(search);
+          await response;
+        },
+        read: async () => ({
+          rows: await page.getByRole('row').count(),
+          first: await page.getByRole('row').nth(1).innerText(),
+        }),
+        expect: { rows: (n) => n > 1, first: /abc/i },
+      });
+    },
+  );
 }
 ```
 
-A re-run of a scenario is the same script again, one call.
+- `scenario(options, body)`: `dir` (required); `prefix` — put before the screenshot number, when the process skill names one; `loaders`, `ignore` (a CSS selector), `continueOnError`, `track`.
+- `step(n, slug, { act, read, expect, fullPage, clean })`: only `act` is required.
+- The file ends with the closing brace of the function, without `;`: the MCP wraps the file in parentheses.
+
+A re-run of a scenario is the same file again, one call.
 
 **Safety on a real backend.** The app talks to a real API. Delete, bulk-change, send invites or emails, pay — only on entities this run created (recorded in `accounts.md`), or after the user's ok via AskUserQuestion. Emails for new accounts only by the template in `accounts.md`. Scripts follow the same rule. A process skill may be stricter (a run that changes no data at all) — then its rule applies.
 
@@ -342,11 +274,11 @@ Email для нових акаунтів: <шаблон від юзера, на�
 
 ## Common Rules
 
-1. **Observed only** — ✅ means you saw it in the browser: a snapshot or the values a script returned, and the step's screenshot opened with `Read`; the rest is ❌ or ⚠️ with a reason.
+1. **Observed only** — ✅ means you saw it in the browser: a snapshot, the values a script returned or matched against `expect`, and the step's screenshot opened with `Read`; the rest is ❌ or ⚠️ with a reason.
 2. **Every created account and entity goes to `accounts.md` right away.**
 3. **Credentials never leave `accounts.md` and `.auth/`** — not into the documents, the chat, code or screenshots.
 4. **Destructive or outward-facing actions** only on the run's own entities or with the user's ok.
 5. **A failed check goes to `issues.md`, everything outside the scope goes to `findings.md` right away** — one problem, one document.
 6. **No empty documents** — `issues.md` and `findings.md` exist only when there is something real to put into them; nothing is invented to fill them.
 7. **Stop what you started** — the dev server you launched; never touch a server the user runs.
-8. **One script per scenario, no fixed waits** — the step-by-step tools only to learn a page or to diagnose a failure.
+8. **One script file per scenario on the runtime, no fixed waits** — the step-by-step tools only to learn a page or to diagnose a failure; a snapshot is narrowed with `target` whenever the region is known.

@@ -1,6 +1,7 @@
 ---
 name: sort-and-plan
 description: Sort the text kanban board in .project-meta/tasks/ and plan the ready tasks. Goes through todo/ and blocked/, checks every task against the API and the project, moves each task to todo/ (ready), blocked/ (with a `## Blocked` reason block) or done/MM-YYYY/DD-MM-YYYY/ (already implemented), asks the user everything that affects the sorting, then runs /plan-tasks for the todo/ tasks only. Use whenever the user asks to sort tasks, check which tasks can be taken into work, re-check blocked tasks against a new backend, prepare a sprint or tasks for execution — e.g. «розсортуй задачі», «які задачі вже можна робити», «перевір blocked», «пройдись по todo і blocked», «підготуй задачі до виконання».
+effort: xhigh
 ---
 
 # Sort and Plan
@@ -73,7 +74,8 @@ Collect every question that affects where a task goes, and ask them before movin
 - the API covers the task only partly — is the missing part required, or can the task go without it;
 - the evidence of "done" is unclear, or the task is done partly — is the rest still needed;
 - the task text contradicts the design, the API or another task;
-- a blocker that the user may be able to remove right now (provide an endpoint, an asset, a decision).
+- a blocker that the user may be able to remove right now (provide an endpoint, an asset, a decision);
+- more than 8 tasks are ready — which of them go into this plan. Propose 6-8 by dependencies and priority; the rest stay in `todo/` and are planned after this plan is finished (the reason and the counting rules are in `/plan-tasks`, "Batch size"). Do not ask when the arguments already name the tasks.
 
 Ask via AskUserQuestion — up to 4 questions per call; if there are more, group them by task and use consecutive calls. Every question is self-contained: the task (file name), what you found, and what each option means for the task (stays in `todo/`, goes to `blocked/`, goes to `done/`). Record every answer verbatim — they are passed to `/plan-tasks` in step 6. Implementation details (texts, states, behavior) are not asked here — `/plan-tasks` handles them in its dry run; ask them here only when the answer decides the sorting.
 
@@ -100,12 +102,12 @@ _Оновлено: DD-MM-YYYY_
 
 If `todo/` has tasks to plan, invoke the `plan-tasks` skill via the Skill tool. Pass in the arguments:
 - that it is called from `/sort-and-plan` and the sorting is finished;
-- the list of `todo/` entries to plan (only the ready ones; with "Add new tasks only" — only the new ones);
+- the list of `todo/` entries to plan (only the ready ones chosen for this plan; with "Add new tasks only" — only the new ones), and the ready ones left for the next plan;
 - the answer from step 0, if the question was asked;
 - the user's answers from step 4, verbatim, grouped by task — to be recorded as `(sorting, DD-MM-YYYY)` entries in `Decisions`;
 - for partly implemented tasks — what already exists (`file:line`), so the plan covers only the rest.
 
-`/plan-tasks` runs its research, dry run and questions, and writes `tasks.md` / `status.md`. Blocked tasks never go into the plan. If `/plan-tasks` moves a task to `blocked/` during its own analysis, include that in the report.
+`/plan-tasks` builds on what the sorting already found (step 2) and researches only what is missing, then does its dry run and questions, and writes `tasks.md` / `status.md`. Blocked tasks never go into the plan. If `/plan-tasks` moves a task to `blocked/` during its own analysis, include that in the report.
 
 If `todo/` is empty after the sorting — skip planning and say so in the report.
 
@@ -128,9 +130,13 @@ One final message of the turn (no tool calls after it), in Ukrainian. It replace
 ### Готові до виконання (todo/):
 - [назва задачі]
 
+### Готові, але лишились на наступний план (todo/):
+- [назва задачі]
+
 ### План (tasks.md):
 - кількість задач і складність, порядок виконання з поясненням
 - зафіксовані рішення юзера (коротко, щоб юзер помітив непорозуміння)
+- що не сходиться між задачами, дизайном, API і кодом, і як це вирішено в плані
 
 ### Для браузерного тестування:
 - акаунти, які використовує план, і яких бракує в `.project-meta/qa/accounts.md` — їх треба додати до `/run-tasks` (або їх створять самі тести)

@@ -123,7 +123,8 @@
       "TaskCreate",
       "TaskUpdate",
       "TaskList",
-      "TaskGet"
+      "TaskGet",
+      "Agent(Explore)"
     ],
     "ask": [
       "Read(./.env)",
@@ -169,6 +170,9 @@
     },
     "claude-fable-5-2": {
       "effortLevel": "high"
+    },
+    "claude-opus-5-6": {
+      "effortLevel": "xhigh"
     }
   },
   "awaySummaryEnabled": false,

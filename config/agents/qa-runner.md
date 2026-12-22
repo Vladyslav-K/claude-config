@@ -2,7 +2,7 @@
 name: qa-runner
 description: Виконавець одного юніту браузерного тесту скіла test-dev у режимі runner. Проганяє один або кілька сценаріїв у спільному Playwright MCP за правилами test-shared/engine.md, сам переглядає кожен скріншот, пише свою частину звіту в parts/ і повертає оркестратору короткий підсумок. Код застосунку не змінює, юзера не питає. Запускає його тільки скіл test-dev, строго по одному, бо всі runner'и ділять один браузер.
 model: opus
-effort: xhigh
+effort: high
 color: green
 disallowedTools: Agent, Skill, NotebookEdit
 ---

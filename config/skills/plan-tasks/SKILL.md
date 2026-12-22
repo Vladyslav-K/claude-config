@@ -1,6 +1,7 @@
 ---
 name: plan-tasks
-description: Deep task planning with full codebase research, API analysis, component inventory, and blocker detection. Plans the tasks from .project-meta/tasks/todo/ so thoroughly that /run-tasks can execute them without asking the user anything. Produces a detailed implementation plan, with the test-dev setup of every task, that always ends with a QA task compiling the testing instructions of all done tasks into one qa.md and running it in the browser as the plan's single browser test.
+description: Deep task planning with full codebase research, API analysis, component inventory, and blocker detection. Plans the tasks from .project-meta/tasks/todo/ so thoroughly that /run-tasks can execute them without asking the user anything. Produces a detailed implementation plan, with the test-dev setup of every task, that always ends with a QA task compiling the testing instructions of all done tasks into one qa.md and, unless the project rules out browser runs, running it in the browser as the plan's single browser test.
+effort: xhigh
 ---
 
 # Task Planning
@@ -13,10 +14,10 @@ $ARGUMENTS
 - `/plan-tasks focus only on tasks 1-3` — limit scope
 - `/plan-tasks we use REST API at /api/v1, auth is JWT` — provide context
 - `/plan-tasks skip API research, backend is not ready yet` — adjust behavior
-- Called from `/sort-and-plan` — the arguments carry the list of tasks to plan and the user's answers already given during sorting; record those answers verbatim in `Decisions` and do not ask them again
+- Called from `/sort-and-plan` — the arguments carry the list of tasks to plan and the user's answers already given during sorting; record those answers verbatim in `Decisions` and do not ask them again. The endpoints, components and evidence found while sorting are already in this conversation: build on them and research only what is still missing
 
 ## Purpose
-Read the tasks from `.project-meta/tasks/todo/`, perform **deep codebase research**, and create a comprehensive implementation plan with detailed analysis of each task — existing components, API endpoints, dependencies, blockers, and step-by-step implementation guidance.
+Read the tasks from `.project-meta/tasks/todo/`, perform **deep codebase research**, and create an implementation plan that gives `/run-tasks` everything it cannot decide alone — the user's decisions, verified facts (existing components, API endpoints, texts, numbers), dependencies, blockers — and says how to tell that each task is done. The steps between the facts and the result are chosen by `/run-tasks`.
 
 The plan is the context `/run-tasks` executes from, and `/run-tasks` does not stop for plan approval. **Every question `/run-tasks` would have to ask the user is a planning defect**: it interrupts the user on every task and slows development down. Resolve everything now — by research or by asking the user once, in this session.
 
@@ -62,7 +63,7 @@ Only `todo/` is planned. Never read `waiting/` or `done/`; `blocked/` is not pla
 
 ## Language
 
-The content of tasks.md and status.md is written in **Ukrainian**: task titles, `What`, implementation steps, notes, blockers, decisions, summary. The structural labels from the templates below (`What`, `Source`, `Deps`, `Type`, section headings like `Existing Code to Reuse`, table headers) stay exactly as in the templates — `/run-tasks` parses them. Code identifiers, file paths, endpoints, package names and commit messages stay in English. The `## Blocked` block and the chat summary (step 11) are in Ukrainian as well.
+The content of tasks.md and status.md is written in **Ukrainian**: task titles, `What`, done-when points, approach, notes, blockers, decisions, summary. The structural labels from the templates below (`What`, `Source`, `Deps`, `Type`, section headings like `Existing Code to Reuse`, table headers) stay exactly as in the templates — `/run-tasks` parses them. Code identifiers, file paths, endpoints, package names and commit messages stay in English. The `## Blocked` block and the chat summary (step 11) are in Ukrainian as well.
 
 ---
 
@@ -80,6 +81,11 @@ Never overwrite an existing plan silently — status.md holds the user's progres
 
 ### 1. Read ALL Tasks
 Read every entry of `todo/` fully — every `.md` file and every file inside task folders. Understand the full scope.
+
+**Batch size.** One plan holds up to 8 unfinished tasks (6-8 is the target; the `QA` task does not count, and with "Add new tasks only" the unfinished tasks already in the plan do). Tasks further down a long plan rely on code that the earlier ones have not written yet, so their details go stale before they are run. If `todo/` gives more:
+- take the first 6-8 tasks by dependencies and priority; when the arguments or the user name the tasks, plan exactly those, whatever their number;
+- an entry is planned whole: never split one `todo/` entry between plans, because `/run-tasks` moves it to `done/` with its last planned task. A single entry that gives more than 8 tasks is planned whole;
+- list the entries left out in the `Later` line of the tasks.md header and in the summary. They stay in `todo/` and are planned after this plan is finished, against the real code.
 
 ### 2. Read Designs and Screenshots
 Collect the design material per task (task folder + matched files from the shared screenshot folders).
@@ -117,8 +123,12 @@ For each task that involves UI:
 - Identify validation patterns, error handling, loading/empty states, toasts, confirmations
 - Check i18n setup and existing translations structure
 
-#### 3e. Test Accounts
-Every task is run in the browser once, at the end of the plan: the `QA` task of `/run-tasks` runs the testing instructions of all done tasks through the `test-dev` skill, using each task's `Test Setup`. Read `.project-meta/qa/accounts.md` if it exists: which account IDs and roles are available, and the email template for new accounts. Use only IDs and roles in the plan — credentials never leave that file.
+#### 3e. Browser Run and Test Accounts
+Set the `Browser` line of the tasks.md header:
+- `yes` — the default. Every task is run in the browser once, at the end of the plan: the `QA` task of `/run-tasks` runs the testing instructions of all done tasks through the `test-dev` skill, using each task's `Test Setup`.
+- `no` — the project `CLAUDE.md` or the arguments rule out browser runs. The `QA` task only compiles `qa.md`, and the `Test Setup` of a task describes the data and accounts for the user's manual check.
+
+Read `.project-meta/qa/accounts.md` if it exists: which account IDs and roles are available, and the email template for new accounts. Use only IDs and roles in the plan — credentials never leave that file.
 
 ### 4. Blocker Analysis
 
@@ -144,7 +154,12 @@ For EACH task, walk through the implementation as if you were coding it right no
 - **Components** — which existing component and variant; which one to extend when a variant is missing
 - **Assets** — every icon/image/font from the design, with its path in the project
 - **Scope edges** — breakpoints, i18n keys, what is explicitly out of scope
-- **Testing** — which accounts (IDs from `accounts.md`) the browser test logs in with and whether every needed role is covered; which data must exist and which the test creates itself (created accounts and entities are recorded in `accounts.md`); which destructive or outward-facing actions (delete, invites, emails) the test may perform on the real backend; what cannot be checked in the browser (emails, third-party services)
+- **Fit** — whether every new label, hint, icon and control fits its container on the smallest supported screen. Measure or calculate the width now and choose a text that fits; a text given verbatim in the task or design that does not fit is a question
+- **Numbers** — formulas, prices, limits, probabilities, thresholds: calculate them on real data or with a short script in `/tmp`, and check that the targets of the task can be met together. Write the checked result, not an untested formula
+- **Existing checks** — which existing tests, type checks and snapshots hold data or behaviour this task changes (lists, counters, texts, types). Search the tests for the names the task touches and write down each check and its new expectation. Updating an expectation that the task directly changes is a fact for the plan, not a question; weakening, skipping or removing a check is a question
+- **Earlier tasks** — what the tasks before this one in the plan change in the code it relies on. Describe the task against the state after them, not against today's code
+- **Contradictions** — what does not match between the task text, the design, the API, the code and the other tasks. Two sources that disagree are never reconciled silently: the source order in `CLAUDE.md` settles it and the summary names it, or it is a question
+- **Testing** — which accounts (IDs from `accounts.md`) the test logs in with and whether every needed role is covered; which data must exist and which the test creates itself (created accounts and entities are recorded in `accounts.md`); which destructive or outward-facing actions (delete, invites, emails) the test may perform on the real backend; what cannot be checked in the browser (emails, third-party services)
 
 Resolve each decision point with the first source that answers it:
 1. the task text or design — write the answer into the plan as a fact (texts verbatim);
@@ -197,16 +212,20 @@ For EACH ready task, compile:
    - New components (if existing ones don't cover it)
    - New API services/hooks
    - New types/interfaces
-10. **Implementation steps** — ordered list of concrete steps; each step states what to do, not what to find out
-11. **States and texts** — every state from the dry run with how it looks, and every static text verbatim
-12. **Test setup** — the answers to the dry run's «Testing» point: accounts by ID, required and created data, allowed destructive actions, what stays for manual checking. A task with nothing observable in the browser says so in one line
-13. **Blockers** — always `None` for a planned task (blocked tasks were moved out in step 7)
-14. **Notes** — edge cases and gotchas only; no open questions, no "need to check"
-15. **Decisions** — the user's answers (from sorting and from step 6) that concern this task, verbatim; `/run-tasks` treats them as requirements
-16. **Estimated complexity** — simple / standard / complex (based on research)
-17. **Commit** — a ready-to-use commit message for this task, written to status.md only (see "Commit Message Rules" below)
+10. **Done when** — the list `/run-tasks` checks the finished task against. Each point is an observable result or a command that passes, and together they cover every requirement of the source, including the edge cases of the dry run
+11. **Approach** — only what `/run-tasks` cannot derive from the reference code: the chosen way where several are possible, checked formulas and numbers, limits, an order that matters (a migration before the code that needs it). Not a script of files and edits: a step that follows from `What`, `New Code` and the reference is left out
+12. **States and texts** — every state from the dry run with how it looks, and every static text verbatim
+13. **Existing checks to update** — from the dry run: the file and name of each check and its new expectation. Omit the section when there are none
+14. **Test setup** — the answers to the dry run's «Testing» point: accounts by ID, required and created data, allowed destructive actions, what stays for manual checking. A task with nothing observable in the browser says so in one line
+15. **Blockers** — always `None` for a planned task (blocked tasks were moved out in step 7)
+16. **Notes** — edge cases and gotchas only; no open questions, no "need to check"
+17. **Decisions** — the user's answers (from sorting and from step 6) that concern this task, verbatim; `/run-tasks` treats them as requirements
+18. **Estimated complexity** — simple / standard / complex (based on research)
+19. **Commit** — a ready-to-use commit message for this task, written to status.md only (see "Commit Message Rules" below)
 
-**The QA task.** After the ready tasks, always add one more task with ID `QA` and Type `qa` — exactly as in the template below. `/run-tasks` executes it last, when every other task is `done` or `blocked`: it compiles the `## Testing` instructions that `/run-tasks` wrote into the files of the done tasks into one `done/MM-YYYY/DD-MM-YYYY/qa.md`, which the user hands to QA, and runs every scenario of it in the browser. This is the plan's only browser test — regular tasks are not run in the browser. It has no `Source`, no commit and no research — everything it needs is described in `/run-tasks`, section «QA Task». If no task is ready (all of them moved to `blocked/` in step 7), there is no plan and no `QA` task.
+**Shared rules.** `/run-tasks` reads the header of tasks.md and the entry of its own task, not the whole file. Put what applies to every task into the `Shared` block of the header, and make each entry complete without the others: what it needs from another task is written in it, not referred to as "see Task 3".
+
+**The QA task.** After the ready tasks, always add one more task with ID `QA` and Type `qa` — exactly as in the template below. `/run-tasks` executes it last, when every other task is `done` or `blocked`: it compiles the `## Testing` instructions that `/run-tasks` wrote into the files of the done tasks into one `done/MM-YYYY/DD-MM-YYYY/qa.md`, which the user hands to QA, and with `Browser: yes` runs every scenario of it in the browser. This is the plan's only browser test — regular tasks are not run in the browser. It has no `Source`, no commit and no research — everything it needs is described in `/run-tasks`, section «QA Task». If no task is ready (all of them moved to `blocked/` in step 7), there is no plan and no `QA` task.
 
 ### 9. Determine Task Order
 - Tasks with no deps first
@@ -229,7 +248,9 @@ Otherwise report to user (Ukrainian, as the final text of the turn — no tool c
 - Tasks created (with complexity breakdown)
 - Tasks moved to `blocked/` — **highlight these prominently**, with the reason and what the user must provide to unblock each one
 - Decisions recorded from the user's answers (short list, so the user can spot a misunderstanding)
-- Browser testing: the accounts the plan uses, and the ones missing from `.project-meta/qa/accounts.md` that the user has to add before `/run-tasks` (or that the tests will create)
+- What does not match between the tasks, designs, API and code, and how the plan settles each case
+- Entries left in `todo/` for the next plan, if the batch did not take all of them
+- Browser testing (with `Browser: no` — one line saying that the run is off and why): the accounts the plan uses, and the ones missing from `.project-meta/qa/accounts.md` that the user has to add before `/run-tasks` (or that the tests will create)
 - Recommended execution order explanation
 
 ---
@@ -243,7 +264,12 @@ Every date in tasks.md and status.md is DD-MM-YYYY, taken from `currentDate` and
 
 Goal: Overall goal
 Sources: todo/items-list.md, todo/item-details/
+Later: todo/items-export.md
+Browser: yes
 Created: DD-MM-YYYY
+
+Shared:
+- Rules, facts and decisions that apply to every task of the plan
 
 ---
 
@@ -277,19 +303,24 @@ Created: DD-MM-YYYY
 - `src/services/items.ts` — API service functions
 - `src/hooks/use-items.ts` — React Query hook
 
-### Implementation Steps
-1. Create Item type from API response structure
-2. Create API service with list/delete functions
-3. Create React Query hook wrapping the service
-4. Build table component following users-table pattern
-5. Create page component with search + table
-6. Add route to navigation (if needed)
-7. Test all interactive states
+### Done When
+- `/items` shows a table with 6 columns, 10 rows per page, and opens from the sidebar
+- Search keeps only the items whose name matches, and resets the page to 1
+- Delete asks for confirmation, removes the row and shows the toast; a failed request keeps the row and shows the server error
+- `viewer` sees no Delete button
+- `check-errors` and the tests of `items` pass
+
+### Approach
+- Search and pagination live in the URL, as in `users/page.tsx`, so a filtered list can be shared
+- After deleting the last row of a page the list goes back one page: the API returns 404 for an empty page
 
 ### States and Texts
 - Loading — skeleton rows as in `users-table.tsx`
 - Empty — text "No items yet", no button
 - Delete — confirmation modal "Delete this item?", after success toast "Item deleted" and list refetch
+
+### Existing Checks to Update
+- `src/config/navigation.test.ts` — «sidebar links»: the list gets `Items` after `Users`
 
 ### Test Setup
 - Акаунти: `admin` (список, видалення), `viewer-01` (немає кнопки Delete)
@@ -326,6 +357,8 @@ Created: DD-MM-YYYY
 - **Type:** qa
 - **Complexity:** simple
 ```
+
+`Later` is left out when nothing waits for the next plan. With `Browser: no` the sentence «Прогнати всі сценарії…» in the `What` of the `QA` task is replaced with «Браузерного прогону в цьому плані немає.»
 
 ## status.md Format
 

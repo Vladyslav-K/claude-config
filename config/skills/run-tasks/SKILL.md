@@ -1,6 +1,6 @@
 ---
 name: run-tasks
-description: "Execute the next available task from .project-meta/tasks/tasks.md without re-asking what the plan already answers, cover its logic with automated tests (unit, e2e on mocked API responses), save its testing instructions into the task file, move the finished task to .project-meta/tasks/done/MM-YYYY/DD-MM-YYYY/, then enter testing/fixing mode. The last task of the plan (QA) compiles the testing instructions of all done tasks into one qa.md for QA, runs the whole test set and, unless the plan rules out browser runs, goes through /test-dev once: it reviews the e2e screenshots and opens the real page only for what the tests do not show. Does NOT continue to the next task."
+description: "Execute the next available task from .project-meta/tasks/tasks.md without re-asking what the plan already answers, for frontend, backend (NestJS) and fullstack tasks, cover its logic with automated tests (unit, e2e on mocked API responses, api on a real test database), save its testing instructions into the task file, move the finished task to .project-meta/tasks/done/MM-YYYY/DD-MM-YYYY/, then enter testing/fixing mode. The last task of the plan (QA) compiles the testing instructions of all done tasks into one qa.md for QA, runs the whole test set and, unless the plan rules out browser runs, goes through /test-dev once: it reviews the e2e screenshots and opens the real page, or sends requests to the running API, only for what the tests do not show. Does NOT continue to the next task."
 effort: high
 ---
 
@@ -32,7 +32,9 @@ The last task of every plan is the `QA` task (ID `QA`, Type `qa`). It compiles `
 
 **Browser runs.** The `Browser` line of the tasks.md header decides: `yes` or `no`. A plan without this line follows the project `CLAUDE.md`: browser runs are ruled out there → `no`, otherwise `yes`.
 
-**Tests.** The `Tests` line of the header names the kinds of tests the plan writes: `unit, e2e`, `unit` or `none`. With `Browser: no` there is never e2e. A plan without this line (written before tests became part of the flow): follow Step 2 of the `write-tests` skill — what the project has and allows; missing tooling is one question to the user, asked in the first task that needs a test.
+**API checks.** The `Api` line of the header, `yes` or `no`, says whether the `QA` task sends real requests to the running API. Only a plan with `backend` or `fullstack` tasks has it; no line → `no`.
+
+**Tests.** The `Tests` line of the header names the kinds of tests the plan writes: `none`, or a list of `unit`, `e2e` (pages in a browser) and `api` (endpoints on a real test database; NestJS runs them with `test:e2e`). With `Browser: no` there is never `e2e`; `api` does not depend on it. A plan without this line (written before tests became part of the flow): follow Step 2 of the `write-tests` skill — what the project has and allows; missing tooling is one question to the user, asked in the first task that needs a test.
 
 ---
 
@@ -41,7 +43,7 @@ The last task of every plan is the `QA` task (ID `QA`, Type `qa`). It compiles `
 Read status.md in full: status, Blocker column and commit message of every task. A plan can take more than 100 KB, so tasks.md is read in parts:
 
 1. The outline — `grep -nE '^## Task |^- \*\*(Source|Deps|Type):' .project-meta/tasks/tasks.md` gives the line number, source, deps and type of every task.
-2. The header — everything above the first `## Task`: goal, `Browser`, `Tests`, shared rules.
+2. The header — everything above the first `## Task`: goal, `Browser`, `Api`, `Tests`, shared rules.
 3. After Step 2 — the whole entry of the picked task, by its line numbers, and the `Decisions` of the tasks it depends on.
 
 Other entries are opened only when something in them is needed. The `QA` task reads the entries it compiles.
@@ -75,6 +77,8 @@ The `QA` task skips this list and follows **QA Task** instead. The tooling task 
 
 For `visual` and `mixed` tasks invoke the `design-work` skill before implementing — it holds the design-to-code rules (measuring, tokens, missing states, breakpoints). Do not restate them here.
 
+For `backend` and `fullstack` tasks invoke the `backend-work` skill before implementing — it holds the rules of server code (layers, contract, access, database and migrations, side effects). A `fullstack` task with a design needs both skills and starts with the backend part: the page is written against an endpoint that already exists.
+
 If the task turns out to be blocked at any point (missing API, missing design asset, contradiction the user must resolve) → see **Blocked During Execution** below.
 
 ## Step 4: Report and Enter Testing Mode (MANDATORY)
@@ -102,7 +106,12 @@ If the task turns out to be blocked at any point (missing API, missing design as
 With `Browser: yes` (a task without tests — without the sentence about them):
 > 🧪 Задача виконана, автотести пройшли на підмінених відповідях API. З реальним бекендом вона ще не перевірялась — це зробить QA-задача в кінці плану. Якщо перевіриш вручну і знайдеш зауваження чи баги — пиши, виправлю. Коли буде все ок — запусти `/run-tasks` для наступної задачі.
 
-With `Browser: no`:
+A `backend` task with `Api: yes` (whatever `Browser` says):
+> 🧪 Задача виконана, автотести пройшли на реальній тестовій базі. На запущеному API її ще не перевіряли — це зробить QA-задача в кінці плану. Якщо перевіриш вручну і знайдеш зауваження чи баги — пиши, виправлю. Коли буде все ок — запусти `/run-tasks` для наступної задачі.
+
+A `backend` task with `Api: no` — the same message without the sentence about the `QA` task. Its api tests were written but did not run → no sentence about tests that passed.
+
+Any other task with `Browser: no`:
 > 🧪 Задача виконана, у браузері не тестувалась. Перевір її за інструкцією вище; знайдеш зауваження чи баги — пиши, виправлю. Коли буде все ок — запусти `/run-tasks` для наступної задачі.
 
 ### Commit Line (last thing in the message)
@@ -129,7 +138,8 @@ The research → check → implement → test → verify cycle for a single task
 - Read matched design docs (`*__design.md`) **fully**; read screenshots for visual tasks (task folder, `tasks/screenshots/`)
 - Read the existing components/services/hooks the plan references — verify they exist and learn their API (props, signatures)
 - Read 1-2 reference implementations to match the project's patterns
-- Confirm API endpoints exist (swagger / existing code) — **never invent** endpoints, field names, or response shapes
+- Confirm API endpoints exist (swagger / existing code) — **never invent** endpoints, field names, or response shapes. An endpoint that an earlier `backend` task of this plan created is read in its code: the code wins over the contract in the entry, and a difference is named in the report
+- Backend tasks: check that the test database answers and that the code has no migrations the local database has not applied yet. A missing database or environment variable is a blocker to name now, not after the code is written
 
 ### 2. Check the Plan
 Do not present a plan and do not wait for approval — the plan in tasks.md is already approved. Compare it with what research found:
@@ -143,6 +153,7 @@ Do not present a plan and do not wait for approval — the plan in tasks.md is a
 - **Reuse existing components** — don't duplicate; if a variant is missing, extend the existing component, don't create a one-off
 - Code cleanliness rules (no raw components/icons, no raw styles, split into components, basic a11y) come from the global CLAUDE.md, section «Чистота коду»
 - **Visual / mixed tasks:** follow the `design-work` skill — pixel-perfect transfer, verbatim static text, no substituted icons/assets, token mapping, missing states
+- **Backend / fullstack tasks:** follow the `backend-work` skill — the contract of `### API` exactly, every refusal included; the schema of `### Data` only through a migration whose SQL you read; migrations run on the local and the test database only
 - If a question comes up → go through "Before Asking the User" first; ask via AskUserQuestion only what remains, then append the answer verbatim to the task's `Decisions` in tasks.md (see "tasks.md Updates")
 
 ### 4. Write the Tests
@@ -154,7 +165,7 @@ Invoke the `write-tests` skill for every task that adds, changes or removes logi
 
 ### 5. Verify
 - Check the result against `Done When` point by point. A point that is not met is finished now or named in the report; a point that only the real page can show goes to the testing instructions
-- The tests of this task, the whole unit set, and the e2e specs whose pages it changed are green
+- The tests of this task, the whole unit set, the e2e specs whose pages it changed and the api files whose modules it changed are green
 - Run the task completion gate from the global CLAUDE.md («Гейт завершення задачі»): `format`, then `check-errors` with the **full, unmodified output** (no `tail`/`head`, no output-limiting flags), then the security checklist on your own changes
 - If `format` / `check-errors` don't exist but can be created → add them; if the project is too specific → use available equivalents (`prettier --write`, `eslint`, `tsc --noEmit`)
 - Fix every error caused by this task's changes — the task is not done while they remain
@@ -181,7 +192,7 @@ Decide yourself when it is small and easy to undo:
 
 Record each one in the task's `Decisions` as `(run, DD-MM-YYYY) Вирішив сам: <що>; альтернатива: <що>` and list it in the report under «Вирішив сам», so the user can overrule it in testing mode.
 
-Ask when the answer changes how the feature behaves, the balance or numbers of the plan, the scope or the API contract; when the action cannot be undone; when a test would be weakened, skipped or removed; or when you do not understand how the feature is meant to work. Ask the open questions together in one AskUserQuestion, record the answers in `Decisions`, and mention them in the report so the user sees what the plan missed.
+Ask when the answer changes how the feature behaves, the balance or numbers of the plan, the scope or the API contract; when a migration loses or rewrites existing data; when the action cannot be undone; when a test would be weakened, skipped or removed; or when you do not understand how the feature is meant to work. Ask the open questions together in one AskUserQuestion, record the answers in `Decisions`, and mention them in the report so the user sees what the plan missed.
 
 ---
 
@@ -195,7 +206,7 @@ Ask when the answer changes how the feature behaves, the balance or numbers of t
    - Run `format`, `check-errors` and the tests of the changed code after every fix
    - If a fix or a change changes what or how to test — update this task's subsection in the `## Testing` block (the file may already be in `done/`), so it describes the final behaviour
    - If it changes something a later task relies on — pass it on (section **tasks.md Updates**)
-   - Do not run `test-dev` — with `Browser: yes` the fix is checked by the `QA` task together with everything else
+   - Do not run `test-dev` — with `Browser: yes` or `Api: yes` the fix is checked by the `QA` task together with everything else
    - Stay on this task until the user is satisfied
 3. The next task starts only when the user runs `/run-tasks` again
 
@@ -211,7 +222,15 @@ Before the task is set to `done`, the full testing instructions are written into
 - **Content:** in Ukrainian, every step in full. Write them for someone who does not read the code: every step is an action and the expected result. Cover every role, state and edge case of the task (empty state on the first visit, errors, validation, direct URL), not only the happy path. Every step relies on behaviour you saw in the code — no steps added "because it is logical".
 - **After the steps — two lists for the `QA` task:**
   - `Автотести:` — every test file of the task and the steps or edge cases it covers. A step that no test covers is not listed: the `QA` task checks it on the real page. No tests → `Автотести: немає — <причина>`;
-  - `Перевірити на реальній сторінці:` — what the mocks had to guess and what they cannot show: which field or answer, where to see it, and what is unclear about it. Nothing → `нічого`.
+  - `Перевірити на реальній сторінці:` — what the mocks had to guess and what they cannot show: which field or answer, where to see it, and what is unclear about it. Nothing → `нічого`. A backend task keeps this heading: there it holds what the tests replaced (a letter, a payment, another service).
+- **Backend tasks.** A step is a request and its answer: the method and the path, the role, the body, then the expected status and what is in the body. The prerequisites name the start script, the address of the API, the migrations to apply and the new environment variables by name, without values. A step is written so that it can be repeated in Swagger UI, Postman or `curl`; no real tokens and passwords, only a role:
+
+```markdown
+1. **Видалення свого item**: `DELETE /api/v1/items/:id` під юзером, який створив item. Очікується: 204, item зник зі списку `GET /api/v1/items`.
+2. **Видалення чужого item**: той самий запит під іншим юзером. Очікується: 404, item лишився у власника.
+```
+
+The format of the block, with a page as the example:
 
 ```markdown
 ## Testing
@@ -241,7 +260,7 @@ _Оновлено: DD-MM-YYYY_
 
 ## QA Task
 
-The last task of every plan has ID `QA` and Type `qa` (added by `/plan-tasks`). It compiles the `## Testing` subsections of all `done` tasks of this plan into one `qa.md`, which the user hands to QA. By now every task has its own tests, so the check of the plan is: run the whole set, look through the e2e screenshots to see that the design and the styles are intact, and open the real page only for what the tests do not show. The whole set also catches later tasks breaking what earlier ones delivered. It is picked only under the rule from Step 2.5.
+The last task of every plan has ID `QA` and Type `qa` (added by `/plan-tasks`). It compiles the `## Testing` subsections of all `done` tasks of this plan into one `qa.md`, which the user hands to QA. By now every task has its own tests, so the check of the plan is: run the whole set, look through the e2e screenshots to see that the design and the styles are intact, and open the real page or call the running API only for what the tests do not show. The whole set also catches later tasks breaking what earlier ones delivered. It is picked only under the rule from Step 2.5.
 
 ### Steps
 1. Update status.md → `running`.
@@ -253,26 +272,28 @@ The last task of every plan has ID `QA` and Type `qa` (added by `/plan-tasks`). 
 4. **Collect the prerequisites.** Environment, URLs, roles, accounts and test data come only from the instructions, the project `CLAUDE.md`, README and `.env.example`. Never invent them: if something is missing, write it more generally and name the gap in the report.
 5. **Compose the file** by the rules and the template below.
 6. **Write** `done/MM-YYYY/DD-MM-YYYY/qa.md` (today, from `currentDate` converted to DD-MM-YYYY), creating the folder with `mkdir -p`. Never overwrite: if `qa.md` already exists — use `qa-2.md`, `qa-3.md`.
-7. **Unit tests** — run the whole set once (`<pm> run test`, full output), unless the plan has `Tests: none`. A red test: find the cause first — a later task broke the code, or it changed the behaviour on purpose and the test is outdated — and fix the code or the test by the rules of «Межі змін» in the global CLAUDE.md.
-8. **E2e and the real page** — only with `Browser: yes`; with `no` go to item 9. Invoke the `test-dev` skill via the Skill tool. It runs the whole e2e set, reviews the screenshots and checks the rest on the real page. Pass in the arguments:
+7. **Unit and api tests** — run each whole set once (unit — `<pm> run test`; api — the `test:e2e` script of the backend; full output), unless the plan has `Tests: none`. They do not depend on each other: start them in one call, in parallel. In a monorepo run them in every app the plan changed. A red test: find the cause first — a later task broke the code, or it changed the behaviour on purpose and the test is outdated — and fix the code or the test by the rules of «Межі змін» in the global CLAUDE.md.
+8. **E2e, the real page and the running API** — only with `Browser: yes` or `Api: yes`; with neither go to item 9. Invoke the `test-dev` skill via the Skill tool. With `Browser: yes` it runs the whole e2e set, reviews the screenshots and checks the rest on the real page; with `Api: yes` it sends requests for the backend steps no test covers. Pass in the arguments:
+   - which of the two are on: `Browser`, `Api`;
    - the scenario: the whole `qa.md`;
    - the run slug: `<goal-summary>` (the skill puts it into the run folder `DD-MM-YYYY-dev-test-<goal-summary>`);
-   - the result of the unit tests, for the header of its report;
+   - the result of the unit and api tests, for the header of its report;
    - for every task: which steps of `qa.md` its tests cover (file and steps), and its points for the real page;
    - for every task the file covers: its `Test Setup` from tasks.md (accounts, data, allowed destructive actions), its Type and its design refs (`visual` / `mixed` tasks get the design comparison).
 
-   For every ❌ name the task whose behaviour is broken (the scenario lists its tasks). A clear bug in the code of this plan is fixed by the skill's rules — with `format` / `check-errors` after the fix; if the fix changes the behaviour, update that task's `### Task N` subsection and the matching part of `qa.md`. Every fixed task gets its own commit line in the report (`fix: ...`), because the task it belongs to is already committed. Anything else — the skill asks the user, and the answer goes to the `Decisions` of the broken task.
+   For every ❌ name the task whose behaviour is broken (the scenario lists its tasks). A clear bug in the code of this plan is fixed by the skill's rules — with `format` / `check-errors` after the fix; if the fix changes the behaviour, update that task's `### Task N` subsection and the matching part of `qa.md`. Every fixed task gets its own commit line in the report (`fix: ...`), because the task it belongs to is already committed. A cause in the half of the project that is not ours is only recorded, without a question. Anything else — the skill asks the user, and the answer goes to the `Decisions` of the broken task.
 9. Update status.md → `done`. The `QA` task has no `Source`, so there is nothing to move; the plan is archived to the same `done/MM-YYYY/DD-MM-YYYY/` (Move Finished Tasks, step 2).
-10. **Report** (below) and enter testing mode: the user may ask to change the file — edit it and keep the rules below; after a fix run the tests of the changed code and, with `Browser: yes`, re-run the affected real-page steps with `test-dev` in the same run folder.
+10. **Report** (below) and enter testing mode: the user may ask to change the file — edit it and keep the rules below; after a fix run the tests of the changed code and, with `Browser: yes` or `Api: yes`, re-run the affected real-page and API steps with `test-dev` in the same run folder.
 
-No `design-work` and no `## Testing` block for this task. It changes code only when the tests or the real page showed a bug.
+No `design-work`, no `backend-work` and no `## Testing` block for this task. It changes code only when the tests, the real page or the API showed a bug.
 
 ### Composition Rules
 The file is a single testing pass through everything the plan delivered, not a concatenation of the task subsections:
 - **Scenarios by feature or user flow**, not by task order. When several tasks touch the same page or flow, they form one end-to-end scenario, and the shared setup is written once.
 - **Duplicates are merged.** If instructions contradict each other (a later task changed the behaviour an earlier one describes), the later task wins — it is the final behaviour; check the code if unclear.
 - **Each scenario names the tasks it covers** by their titles, so QA can map a bug to a task.
-- **Written for QA, who does not read the code:** no file paths, component names or code identifiers in the steps. The `Автотести` lists stay in the task files. A point of `Перевірити на реальній сторінці` becomes a normal step, with the expected result taken from what the real page showed (update `qa.md` after item 8). UI texts, URL paths and role names stay exactly as in the app. Dev-only commands (`pnpm dev`, local ports) go into `Передумови` once, not into the steps.
+- **Written for QA, who does not read the code:** no file paths, component names or code identifiers in the steps. The `Автотести` lists stay in the task files. A point of `Перевірити на реальній сторінці` becomes a normal step, with the expected result taken from what the real page showed (update `qa.md` after item 8). UI texts, URL paths and role names stay exactly as in the app. Dev-only commands (`pnpm dev`, local ports, migrations) go into `Передумови` once, not into the steps.
+- **An endpoint with a page is checked through the page.** When the plan delivered both, the scenario is the user flow, and the endpoint gets its own steps only for what the page cannot show: a foreign record, a missing right, a body the form does not let through. An endpoint without a page forms a scenario of requests: method, path, role, body, expected status and answer.
 - **Nothing invented:** every step traces back to a `## Testing` subsection, a tasks.md entry or the code.
 - **Out of scope is explicit:** blocked tasks with their reason, and parts deliberately dropped in `Decisions` (e.g. "кнопку Export прибрали"), go to `Не входить у тестування`, so QA does not report them as bugs.
 - Ukrainian; omit empty sections.
@@ -313,12 +334,12 @@ _Дата: DD-MM-YYYY_
 
 ### QA Report
 Ukrainian, the final text of the turn:
-1. First, what needs attention: ❌ that wait for the user's decision; a part of the check that did not run — the e2e set or the real page — and what therefore stays unchecked; tasks that changed logic but have no tests; tasks without a `## Testing` subsection (their steps come from the plan and the code — check them first), gaps in the prerequisites, blocked tasks left out.
-2. The result of the unit tests in one line, then the output block of `test-dev` as is, plus the broken task for every ❌. With `Browser: no` — one line instead of the block: browser runs are off for this plan, so no task of it was tested in the browser.
+1. First, what needs attention: ❌ that wait for the user's decision; a part of the check that did not run — the api or the e2e set, the real page, the running API — and what therefore stays unchecked; tasks that changed logic but have no tests; tasks without a `## Testing` subsection (their steps come from the plan and the code — check them first), gaps in the prerequisites, blocked tasks left out.
+2. The result of the unit and api tests in one line, then the output block of `test-dev` as is, plus the broken task for every ❌. With neither `Browser: yes` nor `Api: yes` — one line instead of the block: which runs are off for this plan, so no task of it was tested in the browser or on the running API. With one of them off — one more line that names it.
 3. The path to `qa.md` and how many tasks and scenarios it covers.
 4. Task board — where the plan was archived, and which entries are still in `todo/`: they are planned next with `/plan-tasks` or `/sort-and-plan`.
 5. Progress (done/total).
-6. The message (name only what really ran; with `Browser: no` — without the part about the screenshots and the real page):
+6. The message (name only what really ran; with `Browser: no` — without the part about the screenshots and the real page; with `Api: yes` — plus «реальні запити до API пройдені»):
 
 > 🧪 QA-файл готовий. Автотести прогнані, скріншоти переглянуті, неочевидне перевірено на реальній сторінці. Якщо треба щось змінити в інструкції — пиши, виправлю. План завершено.
 
@@ -378,7 +399,7 @@ If the section does not exist for a task — add it as the last section of the t
 
 When the task cannot be finished without something only the user can provide (an endpoint, an asset, a decision that changes the scope):
 
-1. Ask the user via AskUserQuestion first — most blockers are resolved in one answer, and the answer goes to `Decisions`.
+1. Ask the user via AskUserQuestion first — most blockers are resolved in one answer, and the answer goes to `Decisions`. When the missing piece belongs to the half of the project that is not ours (global CLAUDE.md, «Межі змін», «Чия це половина»), adding it ourselves is never one of the options.
 2. If the user cannot resolve it now:
    - set the task's status in status.md to `blocked` and write a short reason into the `Blocker` column;
    - move the task's `Source` from `todo/` to `blocked/` with `mv -n` (if other not-done tasks share the same `Source`, leave it in `todo/` and say so in the report);
@@ -403,7 +424,7 @@ _Оновлено: DD-MM-YYYY_
 1. **ONE task per invocation** — complete it, move it to `done/`, report, enter testing mode, DONE
 2. **Follow the Task Execution Cycle** (section above) for research/check/implement/test/verify; the `QA` task follows **QA Task** instead
 3. **Testing instructions go into the task file** before the task is `done` — the report alone is not enough; the `QA` task relies on them
-4. **Tests belong to the task, the real page to the `QA` task** — a task that changes logic is not `done` without its tests (`write-tests`), unless the plan has `Tests: none`. `test-dev` runs at most once per plan, in the `QA` task with `Browser: yes`; a check that failed to run is named in the report, never hidden
+4. **Tests belong to the task, the real page to the `QA` task** — a task that changes logic is not `done` without its tests (`write-tests`), unless the plan has `Tests: none`. `test-dev` runs at most once per plan, in the `QA` task with `Browser: yes` or `Api: yes`; a check that failed to run is named in the report, never hidden
 5. **No plan approval** — the plan in tasks.md is already approved; stop only for a real discrepancy or gap (cycle step 2)
 6. **Go through "Before Asking the User"** before every question; a decision you made yourself is always visible in the report
 7. **Update status.md after EACH state change**

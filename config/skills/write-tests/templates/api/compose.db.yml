@@ -1,0 +1,25 @@
+# Fragment for the docker-compose.yml of the dev container, not a separate file.
+services:
+  dev:
+    environment:
+      - DATABASE_URL=postgres://postgres@db:5432/app
+      - TEST_DATABASE_URL=postgres://postgres@db:5432/app_test
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:18-alpine
+    environment:
+      # No password: the port is not published, only this compose network reaches it.
+      - POSTGRES_HOST_AUTH_METHOD=trust
+      - POSTGRES_DB=app
+    volumes:
+      # Postgres 17 and older keep the data in /var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  db-data:

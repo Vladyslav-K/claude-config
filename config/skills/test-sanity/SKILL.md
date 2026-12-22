@@ -1,6 +1,6 @@
 ---
 name: test-sanity
-description: Sanity check of the running site with NO tasks behind it and WITHOUT fixes — walks through the whole site, one section or one page in a real browser through the Playwright MCP and checks that everything works — pages open, navigation, tabs, filters, search, pagination and modals respond, there are no error screens, failed requests, console errors, garbage in the data or broken layout. By default it changes no data; it creates, edits and deletes test entities only when the user asks for a deep check. Saves into .project-meta/qa/<run>/ report.md (every page), issues.md (only what does not work; not created when everything works), findings.md (observations and things outside the requested scope; not created when there are none) and a PDF copy of each. Use only when the user asks to look over the site or a page in general, with no task or change to verify — «зроби sanity check», «пройдись по сайту», «перевір, що все працює», «sanity сторінки /team», «smoke-тест». NOT for testing a change you just made or a /run-tasks plan (that is test-dev) and NOT for checking done tasks against their requirements (that is test-independent). Never run it on your own initiative.
+description: Sanity check of the running site with NO tasks behind it and WITHOUT fixes — walks through the whole site, one section or one page in a real browser through the Playwright MCP and checks that everything works — pages open, navigation, tabs, filters, search, pagination and modals respond, there are no error screens, failed requests, console errors, garbage in the data or broken layout. For an API without a page it walks through the endpoints of the swagger with real HTTP requests instead. By default it changes no data; it creates, edits and deletes test entities only when the user asks for a deep check. Saves into .project-meta/qa/<run>/ report.md (every page), issues.md (only what does not work; not created when everything works), findings.md (observations and things outside the requested scope; not created when there are none) and a PDF copy of each. Use only when the user asks to look over the site or a page in general, with no task or change to verify — «зроби sanity check», «пройдись по сайту», «перевір, що все працює», «sanity сторінки /team», «sanity API», «smoke-тест». NOT for testing a change you just made or a /run-tasks plan (that is test-dev) and NOT for checking done tasks against their requirements (that is test-independent). Never run it on your own initiative.
 ---
 
 # QA Sanity
@@ -35,6 +35,17 @@ What this process sets for the engine:
 - **App code:** may be read for the page map and the loader selectors only. The code never decides a status: "the code does it on purpose" does not turn a problem into a pass.
 - **Data:** stricter than the engine — by default the run changes nothing (Step 2).
 - **A failed check:** recorded, never fixed (Step 6).
+
+---
+
+## A Walk Through an API
+
+The scope is an API when the user names it («sanity API», an endpoint, a module of the backend) or when the project has no frontend or its `CLAUDE.md` says that we work only on the backend. A walk through a site does not add it: its pages already call the API. Read `<skill dir>/../test-shared/http.md`; the steps below stay, with these differences:
+
+- **Map** — every operation of the swagger the running API publishes, or of the controllers when there is none, with the roles that may call it. A path parameter gets a real ID from the list endpoint. The map goes into «Карта» with `GET /api/items` in the column of the page.
+- **Depth.** By default the scripts run with `readonly: true`: only GET requests. The other methods are listed in «Не перевірялось», with one exception — a protected one is called once without a session, where 401 is the only right answer; the script for these runs without `readonly`. The protection may turn out to be missing, so the request must be harmless even then: an ID that does not exist in the path, or an empty body that has required fields. An operation with neither (`POST /sync`) and a public one are not called. Deep, when the user asked: create, read, change and delete the run's own entity.
+- **What is checked** instead of Step 4: the expected status and no 5xx; the body has the fields and the types the swagger promises, without secrets (`password`, `hash`, `token`); a protected endpoint answers 401 without a session, and a role without the right gets 403; a list respects `limit` and answers an unknown filter without a 500; an unknown ID gives 404; an unknown path gives 404 and not a page of an error with a stack; an answer slower than about 1 s is an `спостереження`.
+- **A check block** carries «Запит» and «Відповідь» instead of a screenshot. A field that the swagger promises and the answer lacks is a problem; a field that is only undocumented is an `спостереження`.
 
 ---
 

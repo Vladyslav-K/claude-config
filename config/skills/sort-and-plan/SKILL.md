@@ -57,21 +57,23 @@ Read every task from `todo/` and `blocked/` fully (except tasks excluded in step
 ### 2. Research the API and the Project
 
 - **API:** swagger at `.project-meta/swagger/swagger.json` first. Check endpoints and fields with the `sync-swagger` scripts (`list-spec.py`, `show-endpoint.py`, `show-schema.py` in `~/.claude/skills/sync-swagger/scripts/`) instead of opening the large file. Also check the project's API layer (types, services, hooks) — an endpoint can already be wired.
+- **Which sides are ours:** the project `CLAUDE.md` says that we work only on the frontend or only on the backend → the other side is not ours, even when its code lies in this repo: what is missing there is a blocker, and the user is never asked whether we add or fix it. The project `CLAUDE.md` is silent → a side is ours when its code lies in this repo (a server — `@nestjs/core`, another server framework), or in a folder the user named.
+- **Our own backend:** its controllers and DTOs are the source of truth, not the snapshot of the swagger. An endpoint that is missing there is work, not a blocker.
 - **Project:** existing pages, components, routes and assets that a task needs or that may already implement it. Use `helper` agents for broad searches, then open the cited code yourself — a hint from an agent is a hypothesis, not a fact.
 - Match each requirement of each task to concrete evidence: an endpoint and field, a file and line, a design file — or the absence of it.
 
 ### 3. Classify Every Task
 
 - **Done** — every requirement of the task is already implemented; you can point to `file:line` for each one. If even one requirement is missing, the task is not done — it is ready or blocked, and the plan gets a note about what already exists.
-- **Blocked** — something outside the frontend's control is missing and the user cannot provide it now: an endpoint or a field, a design for a screen, an asset, a decision of the client or the backend. A dependency on a task that is itself blocked or in `waiting/` also blocks. Be specific: "no `DELETE /api/items/{id}` in swagger" — not "API is not ready".
-- **Ready** — everything the task needs exists, or the missing piece is a question the user can answer now (step 4). A dependency on another ready task does not block — `/plan-tasks` orders them.
+- **Blocked** — something outside the project's control is missing and the user cannot provide it now: an endpoint or a field of a backend that is not ours, a design for a screen, an asset, access to a third-party service, a decision of the client or of another team. A dependency on a task that is itself blocked or in `waiting/` also blocks. Be specific: "no `DELETE /api/items/{id}` in swagger" — not "API is not ready".
+- **Ready** — everything the task needs exists, or the missing piece is a question the user can answer now (step 4), or it is an endpoint, a field or a table of our own backend: `/plan-tasks` plans it as a backend task before the page. A dependency on another ready task does not block — `/plan-tasks` orders them.
 
-A task that is already in `blocked/` goes back to ready only if its recorded blocker is really gone (the endpoint now exists in swagger, the design appeared) and no new blocker showed up.
+A task that is already in `blocked/` goes back to ready only if its recorded blocker is really gone (the endpoint now exists in swagger, the backend is ours now and can get it, the design appeared) and no new blocker showed up.
 
 ### 4. Ask the User
 
 Collect every question that affects where a task goes, and ask them before moving anything, so the result of the sorting is final. Typical ones:
-- the API covers the task only partly — is the missing part required, or can the task go without it;
+- the API covers the task only partly — is the missing part required, or can the task go without it; when the backend is ours — do we add it in this plan;
 - the evidence of "done" is unclear, or the task is done partly — is the rest still needed;
 - the task text contradicts the design, the API or another task;
 - a blocker that the user may be able to remove right now (provide an endpoint, an asset, a decision);
@@ -139,8 +141,9 @@ One final message of the turn (no tool calls after it), in Ukrainian. It replace
 - що не сходиться між задачами, дизайном, API і кодом, і як це вирішено в плані
 
 ### Тести і реальна сторінка:
-- які тести пише план (unit, e2e), і чи є в ньому задача «Налаштувати тести»
-- що QA-задача перевірить на реальному бекенді
+- які тести пише план (unit, e2e, api), і чи є в ньому задача «Налаштувати тести»
+- що юзер має зробити до `/run-tasks`: змінні оточення, сервіс бази
+- що QA-задача перевірить на реальному бекенді, на сторінці чи запитами до API
 - акаунти, які використовує план, і яких бракує в `.project-meta/qa/accounts.md` — їх треба додати до `/run-tasks` (або їх створять самі тести)
 ```
 

@@ -4,6 +4,8 @@ Shared mechanics of the three QA skills: `test-dev`, `test-independent` and `tes
 
 The skill that sent you here is called **the process skill** below. It decides what is checked, where the expectations come from and what happens with a failed check. This file decides how the browser is driven, where the files go and how the documents look. Where the process skill says something different from this file, the process skill wins.
 
+**Two channels.** A check is proved in the browser or by a real HTTP request to the running API. This file is about the browser. A run with at least one check that no page shows (an endpoint, a role, a refusal, an API without a frontend) also needs `<shared>/http.md`: read it in full before the first step. A run without a browser check skips the Playwright MCP, the warm-up, the browser runtime and «Log In».
+
 - `<shared>` — the folder of this file; its scripts are in `<shared>/scripts/`.
 - **A check** — one unit the process skill gives a status to: a scenario step (`test-dev`), a requirement of a task (`test-independent`), a page or its state (`test-sanity`).
 - **The scope** — what the run checks: the scenario, the tasks, or the pages the user named.
@@ -15,7 +17,7 @@ The skill that sent you here is called **the process skill** below. It decides w
 ├── accounts.md                  # Test accounts and created entities (user + you)
 ├── .auth/<account-id>.json      # Saved browser sessions, one per account
 ├── _artifacts/                  # MCP output dir (files saved without an explicit name)
-├── _runtime/qa-runtime.js       # Copy of <shared>/scripts/qa-runtime.js made by «Preflight»
+├── _runtime/                    # Copies of <shared>/scripts/qa-runtime.js and qa-http.mjs made by «Preflight»
 └── MM-YYYY/                     # Month folder: groups the runs created in that month
     └── DD-MM-YYYY-<process>-<slug>/   # One folder per run
         ├── report.md            # Every check of the run with its status and screenshot
@@ -25,14 +27,15 @@ The skill that sent you here is called **the process skill** below. It decides w
         ├── issues.pdf
         ├── findings.pdf
         ├── findings/NN-<slug>.png  # Screenshots for findings.md
-        ├── scripts/NN-<slug>.js    # Scenario scripts («Run»); a re-run calls the same file
+        ├── scripts/NN-<slug>.js    # Scenario scripts («Run»); a re-run calls the same file; .mjs — HTTP
+        ├── http/NN-<step>.json     # Requests and responses of the HTTP checks, secrets masked
         └── screens/01-<step>.png   # Screenshots of the checks (report.md and issues.md);
                                     # screens/e2e/ — copies from the e2e tests (test-dev, QA pass)
 ```
 
 - **`<run>`** everywhere is the path `MM-YYYY/DD-MM-YYYY-<process>-<slug>` relative to `.project-meta/qa/`, e.g. `10-2026/05-10-2026-dev-test-feedback-fixes`. The month folder is the month of the run folder's date (`05-10-2026` → `10-2026`).
 - **`<process>`** names the QA process that made the folder: `dev-test`, `independent` or `sanity`. The process skill says how `<slug>` is built; it is lowercase English kebab-case. The date is the day the folder was created, in DD-MM-YYYY (`currentDate` `2026-09-25` → `25-09-2026`); every other date in the QA skills uses the same format.
-- **Re-run** of the same run (after a fix, on another day — even in another month) reuses its existing folder where it already lies, including an older folder without `<process>` in its name: empty `screens/` first, then write the new run. `scripts/` is kept: the re-run calls the same files, edited only where the scenario or a selector changed. `report.md` and `issues.md` describe the latest run; `report.md` keeps one line per previous run in «Історія прогонів». `findings.md` and `findings/` are never emptied: new findings are appended (see «findings.md»). The PDFs are made again from the updated `.md` files.
+- **Re-run** of the same run (after a fix, on another day — even in another month) reuses its existing folder where it already lies, including an older folder without `<process>` in its name: empty `screens/` and `http/` first, then write the new run. `scripts/` is kept: the re-run calls the same files, edited only where the scenario or a selector changed. `report.md` and `issues.md` describe the latest run; `report.md` keeps one line per previous run in «Історія прогонів». `findings.md` and `findings/` are never emptied: new findings are appended (see «findings.md»). The PDFs are made again from the updated `.md` files.
 - `.project-meta/` is in the user's global gitignore on the host. `.auth/` and `accounts.md` hold live credentials and tokens, and screenshots show real data of the environment: never copy them anywhere else. The PDFs embed the screenshots and carry the same data.
 
 ---
@@ -41,11 +44,12 @@ The skill that sent you here is called **the process skill** below. It decides w
 
 1. **MCP.** Load the tools with ToolSearch `select:mcp__playwright__browser_run_code_unsafe,mcp__playwright__browser_navigate,mcp__playwright__browser_snapshot,mcp__playwright__browser_find,mcp__playwright__browser_click,mcp__playwright__browser_type,mcp__playwright__browser_fill_form,mcp__playwright__browser_select_option,mcp__playwright__browser_press_key,mcp__playwright__browser_wait_for,mcp__playwright__browser_take_screenshot,mcp__playwright__browser_resize,mcp__playwright__browser_console_messages,mcp__playwright__browser_network_requests,mcp__playwright__browser_storage_state,mcp__playwright__browser_set_storage_state,mcp__playwright__browser_handle_dialog,mcp__playwright__browser_close`. If the `playwright` server is missing or failed to connect (typical for a session on the host, outside the dev container), stop: the run did not happen — say so in the output, with the reason. Never replace it with "the code looks right".
 2. **App URL.** Take the port from the project `CLAUDE.md`, then the `dev` script in `package.json` (`-p`, `--port`), then the framework default (Next 3000, Vite 5173). Check with `curl -s -o /dev/null -w '%{http_code}' http://localhost:<port>`.
-3. **Dev server.** If nothing answers, start the project's `dev` script yourself (the package manager comes from the lock file) in its own process group, so it can be stopped completely:
+3. **Dev server.** If nothing answers, start the project's `dev` script yourself (the package manager comes from the lock file; NestJS calls the script `start:dev`) in its own process group, so it can be stopped completely:
    ```bash
-   setsid nohup <pm> run dev > /tmp/dev-<project>.log 2>&1 < /dev/null & echo $! > /tmp/dev-<project>.pid
+   setsid sh -c 'echo $$ > /tmp/dev-<project>.pid; exec <pm> run dev' > /tmp/dev-<project>.log 2>&1 < /dev/null &
    ```
-   Poll the URL until it answers (up to ~90 s); on timeout read the log and report the blocker. Remember that you started it. A server that was already running is never touched.
+   The pid is written by the process itself: `$!` can hold the number of a `setsid` that has already ended, and then the server cannot be stopped by it.
+   Poll the URL until it answers (up to ~90 s); on timeout read the log and report the blocker. Remember that you started it. A server that was already running is never touched. When the page calls an API on localhost and its code lies in this repo, the page needs both servers: check the API too and start it the same way (starting a backend that is not ours changes nothing in it, so it is allowed), with its own log and pid file (`/tmp/dev-<project>-api.pid`).
 4. **Folder.** `mkdir -p .project-meta/qa/<run>/screens`. If `accounts.md` does not exist, create it from the template in «accounts.md» below.
 5. **Warm-up.** The dev server compiles a page on its first request, and that time lands on `browser_navigate`. Collect the page paths the run will open and request them all in one Bash call with `run_in_background: true`, then go on without waiting for it:
    ```bash
@@ -141,7 +145,7 @@ A re-run of a scenario is the same file again, one call.
 
 ## Stop the Dev Server
 
-Stop the dev server you started in «Preflight» once the run (with its fixes and re-runs) is finished: `kill -TERM -- -$(cat /tmp/dev-<project>.pid)`, check that the port no longer answers. In the output say that you stopped it.
+Stop the dev server you started in «Preflight» once the run (with its fixes and re-runs) is finished: `kill -TERM -- -$(cat /tmp/dev-<project>.pid)`, check that the port no longer answers. Started the API too → the same with its pid file. In the output say that you stopped it.
 
 ---
 
@@ -275,7 +279,7 @@ Email для нових акаунтів: <шаблон від юзера, на�
 
 ## Common Rules
 
-1. **Observed only** — ✅ means you saw it in the browser: a snapshot, the values a script returned or matched against `expect`, and the step's screenshot opened with `Read`; the rest is ❌ or ⚠️ with a reason.
+1. **Observed only** — ✅ means you saw it. In the browser: a snapshot, the values a script returned or matched against `expect`, and the step's screenshot opened with `Read`. By HTTP: the real response matched against `expect`. The rest is ❌ or ⚠️ with a reason.
 2. **Every created account and entity goes to `accounts.md` right away.**
 3. **Credentials never leave `accounts.md` and `.auth/`** — not into the documents, the chat, code or screenshots.
 4. **Destructive or outward-facing actions** only on the run's own entities or with the user's ok.

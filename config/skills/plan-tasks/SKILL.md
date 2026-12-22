@@ -1,6 +1,6 @@
 ---
 name: plan-tasks
-description: Deep task planning with full codebase research, API analysis, component inventory, and blocker detection. Plans the tasks from .project-meta/tasks/todo/ so thoroughly that /run-tasks can execute them without asking the user anything. Produces a detailed implementation plan that names the automated tests of every task and always ends with a QA task, which compiles the testing instructions of all done tasks into one qa.md, runs the whole test set, reviews the e2e screenshots and opens the real page only for what the tests cannot show.
+description: Deep task planning with full codebase research, API analysis, component inventory, and blocker detection, for frontend, backend (NestJS) and fullstack tasks. Plans the tasks from .project-meta/tasks/todo/ so thoroughly that /run-tasks can execute them without asking the user anything. Produces a detailed implementation plan that names the automated tests of every task and always ends with a QA task, which compiles the testing instructions of all done tasks into one qa.md, runs the whole test set, reviews the e2e screenshots and opens the real page, or sends real requests to the API, only for what the tests cannot show.
 effort: xhigh
 ---
 
@@ -100,6 +100,9 @@ Use `helper` agents and direct reads to research the project:
 - Identify framework, key directories, routing patterns
 - Find package.json / config files — understand available libraries
 - Identify state management, styling approach, API layer patterns
+- **Which sides are ours.** The project `CLAUDE.md` decides first: it says that we work only on the frontend or only on the backend → the other side is not ours, even when its code lies in this repo. No task is planned in it, and the user is never asked whether to fix or extend it (global CLAUDE.md, «Межі змін», «Чия це половина»). The part of a `todo/` entry that belongs to the other side is left out of the plan and named in the summary; the `Shared` block of the header says which side we work on. Only when the project `CLAUDE.md` is silent, look for a frontend and for a server (`@nestjs/core`, another server framework, API routes) in the whole repo, a monorepo included: a side is ours when its code is in this repo, or in another folder the user named that is reachable from this session. Everything below that says "missing API" depends on this answer: an endpoint missing from our own backend is work for the plan, an endpoint missing from somebody else's is a blocker
+
+At least one task adds or changes server code → read `<skill dir>/references/backend.md` now (`<skill dir>` — the base directory of this skill): it adds the backend points to steps 3, 5 and 8.
 
 #### 3b. Existing Components Inventory
 For each task that involves UI:
@@ -114,7 +117,8 @@ For each task that involves UI:
 - Find API base URL configuration, auth headers setup
 - If a swagger/openapi spec exists (`.project-meta/swagger/swagger.json` first) — check every endpoint and field the task needs with the `sync-swagger` scripts (`list-spec.py`, `show-endpoint.py`, `show-schema.py` in `~/.claude/skills/sync-swagger/scripts/`) instead of opening the large file directly
 - Map which endpoints already exist vs which are needed; map every field the UI shows or sends to a concrete API field
-- If NO API docs and tasks require API — add a question to the batch (step 6): "What are the API endpoints for these tasks? Or should I plan with mock data?"
+- A backend that is ours: the contract is its code — controllers, DTOs, schemas — and the swagger it generates. The snapshot in `.project-meta/swagger/` may be older than the code; the code wins
+- If NO API docs and tasks require API, and the backend is not ours — add a question to the batch (step 6): "What are the API endpoints for these tasks? Or should I plan with mock data?"
 - **NEVER invent** endpoint URLs, field names, or response structures
 
 #### 3d. Patterns and Conventions
@@ -124,25 +128,32 @@ For each task that involves UI:
 - Check i18n setup and existing translations structure
 
 #### 3e. Tests, Browser Run and Test Accounts
-Every task that changes logic gets automated tests while it is executed, by the rules of the `write-tests` skill: hooks, helpers, stores and services — unit; pages and UI flows — e2e on mocked API responses. Read that skill's Steps 1-3 before planning the tests.
+Every task that changes logic gets automated tests while it is executed, by the rules of the `write-tests` skill: hooks, helpers, stores and services — unit; pages and UI flows — e2e on mocked API responses; endpoints — api on a real test database. Read that skill's Steps 1-3 before planning the tests.
 
 Set the `Browser` line of the tasks.md header first:
 - `yes` — the default. At the end of the plan the `QA` task of `/run-tasks` goes through the `test-dev` skill once: the whole e2e set, a review of its screenshots, and the real page for the steps the tests do not cover, using each task's `Test Setup`.
-- `no` — the project `CLAUDE.md` or the arguments rule out browser runs. No e2e is written; the `QA` task runs the unit tests and compiles `qa.md`, and the `Test Setup` of a task describes the data and accounts for the user's manual check.
+- `no` — the project `CLAUDE.md` or the arguments rule out browser runs, or no task of the plan touches a page. No e2e is written; the `QA` task runs the other tests and compiles `qa.md`, and the `Test Setup` of a task describes the data and accounts for the user's manual check.
 
-Then the `Tests` line — the kinds of tests this plan writes:
-- `unit, e2e` — the default;
-- `unit` — `Browser: no`, or the user declined e2e for this project;
-- `none` — the user declined the test tooling, or the project has nothing to run tests with and is not a web frontend.
+A plan with `backend` or `fullstack` tasks also gets the `Api` line; other plans leave it out:
+- `yes` — the default. The `QA` task sends real requests to the running API for the steps the tests do not cover.
+- `no` — the API cannot be started in this environment, or the project `CLAUDE.md` or the arguments rule it out.
 
-Find out what the project already has: the runner, `playwright.config.*`, the `test` and `test:e2e` scripts, where tests lie, helpers and fixtures. A web project without the tooling, whose `CLAUDE.md` holds no refusal → a question for step 6: set up unit and e2e, only unit, or no tests, with the packages named (`write-tests`, «Set Up the Tooling»). Agreed → the plan starts with the tooling task (step 8). Declined → write the refusal into the project `CLAUDE.md` as one line with the date, so that no later plan asks again.
+Then the `Tests` line — the kinds of tests this plan writes, only those its tasks need:
+- `unit` — logic of either side;
+- `e2e` — pages; not with `Browser: no` and not when the user declined e2e for this project;
+- `api` — endpoints; needs a test database (`references/backend.md` of the `write-tests` skill);
+- `none` — the user declined the test tooling, or the project has nothing to run tests with and is neither a web frontend nor a Node backend.
+
+A frontend plan usually has `unit, e2e`, a backend plan `unit, api`, a fullstack one all three.
+
+Find out what the project already has: the runner, `playwright.config.*`, the `test` and `test:e2e` scripts, where tests lie, helpers and fixtures. A web project without the tooling, whose `CLAUDE.md` holds no refusal → a question for step 6: set up unit and e2e, only unit, or no tests, with the packages named (`write-tests`, «Set Up the Tooling»). A backend without a test database → the same kind of question, with the options from `references/backend.md` of `write-tests`, «The Test Database». Agreed → the plan starts with the tooling task (step 8). Declined → write the refusal into the project `CLAUDE.md` as one line with the date, so that no later plan asks again.
 
 Read `.project-meta/qa/accounts.md` if it exists: which account IDs and roles are available, and the email template for new accounts. Use only IDs and roles in the plan — credentials never leave that file.
 
 ### 4. Blocker Analysis
 
 For EACH task, check:
-- **Missing API:** endpoints or fields not found and not documented -> BLOCKER
+- **Missing API:** endpoints or fields not found and not documented -> BLOCKER when the backend is not ours; ours -> a `backend` task of this plan; ours, but the `todo/` entry does not ask for backend work -> a question for step 6 whether to add it. For a backend that is not ours this question is never asked
 - **Missing components:** UI requires components that don't exist and aren't in the design system -> NOTE (the plan says which component to create or extend)
 - **Missing designs:** task references screens that have no screenshot/design doc -> BLOCKER
 - **Missing assets:** icons, images or fonts from the design are not in the project -> question for step 6
@@ -213,11 +224,11 @@ For EACH ready task, compile:
 1. **What** — clear description of what needs to be built (from source + your research)
 2. **Source** — the `todo/` entry the task comes from (file or folder path relative to `.project-meta/tasks/`); `/run-tasks` moves it to `done/` when the task is finished. One entry may produce several tasks, and several entries may form one task (list all of them)
 3. **Dependencies** — which tasks must be completed first and why
-4. **Type** — visual / code / mixed
+4. **Type** — visual / code / mixed for the frontend, backend for server code, fullstack for one small task that touches both sides (an entry that needs an endpoint and a page is usually split: `references/backend.md`, «Splitting a Fullstack Entry»)
 5. **Design refs** — matched screenshots and design docs
 6. **Existing code to reuse** — specific components with import paths, existing hooks/services, utility functions
 7. **Reference implementations** — similar existing pages/features to follow as patterns (with file paths)
-8. **API endpoints** — exact endpoints needed (from swagger/existing code/user input), request/response structure, field mapping
+8. **API endpoints** — exact endpoints needed (from swagger/existing code/user input), request/response structure, field mapping. A backend task holds the full contract of what it creates, every refusal included, and a `Data` section with the schema change
 9. **New code to create** — list of new files with purpose:
    - New pages/routes
    - New components (if existing ones don't cover it)
@@ -239,11 +250,12 @@ For EACH ready task, compile:
 
 **The tooling task.** When the user agreed to set up the tests in step 6, the plan gets one task «Налаштувати тести» of Type `code` that follows «Set Up the Tooling» of the `write-tests` skill. It has `Source: none` and does not count towards the batch size. Every task that writes tests depends on it, so it runs first; in a plan extended with "Add new tasks only" it takes the next free ID, and the dependency keeps the order. Its `Decisions` hold the user's answer with the agreed packages.
 
-**The QA task.** After the ready tasks, always add one more task with ID `QA` and Type `qa` — exactly as in the template below. `/run-tasks` executes it last, when every other task is `done` or `blocked`. By then every task has its tests, so it does three things: compiles the `## Testing` instructions that `/run-tasks` wrote into the files of the done tasks into one `done/MM-YYYY/DD-MM-YYYY/qa.md`, which the user hands to QA; runs the whole test set and, with `Browser: yes`, reviews the e2e screenshots; and opens the real page only for the steps no test covers and for the `Real page` points. It has no `Source`, no commit and no research — everything it needs is described in `/run-tasks`, section «QA Task». If no task is ready (all of them moved to `blocked/` in step 7), there is no plan and no `QA` task.
+**The QA task.** After the ready tasks, always add one more task with ID `QA` and Type `qa` — exactly as in the template below. `/run-tasks` executes it last, when every other task is `done` or `blocked`. By then every task has its tests, so it does three things: compiles the `## Testing` instructions that `/run-tasks` wrote into the files of the done tasks into one `done/MM-YYYY/DD-MM-YYYY/qa.md`, which the user hands to QA; runs the whole test set and, with `Browser: yes`, reviews the e2e screenshots; and opens the real page — with `Api: yes` also sends requests to the running API — only for the steps no test covers and for the `Real page` points. It has no `Source`, no commit and no research — everything it needs is described in `/run-tasks`, section «QA Task». If no task is ready (all of them moved to `blocked/` in step 7), there is no plan and no `QA` task.
 
 ### 9. Determine Task Order
 - Tasks with no deps first
 - Then by dependency chain
+- A backend task goes before the page that uses it
 - Within same priority — simpler tasks first (build foundations before complex features)
 - Group related tasks when it makes sense
 - The `QA` task is always the last entry
@@ -265,7 +277,8 @@ Otherwise report to user (Ukrainian, as the final text of the turn — no tool c
 - What does not match between the tasks, designs, API and code, and how the plan settles each case
 - Entries left in `todo/` for the next plan, if the batch did not take all of them
 - Tests: the kinds the plan writes, the tasks that need none, and with `Tests: none` or `unit` — why
-- The real page (with `Browser: no` — one line saying that browser runs are off and why): what the `QA` task checks on the live backend, the accounts the plan uses, and the ones missing from `.project-meta/qa/accounts.md` that the user has to add before `/run-tasks` (or that the tests will create)
+- What the user has to do before `/run-tasks`: environment variables to add, a database service to start
+- The real page and the API (with `Browser: no` or `Api: no` — one line saying what is off and why): what the `QA` task checks on the live backend, the accounts the plan uses, and the ones missing from `.project-meta/qa/accounts.md` that the user has to add before `/run-tasks` (or that the tests will create)
 - Recommended execution order explanation
 
 ---
@@ -369,6 +382,8 @@ Shared:
 
 ...
 
+(the entry of a `backend` task is in `references/backend.md`, «Entry of a Backend Task»)
+
 ---
 
 ## Task QA: Інструкція для QA
@@ -379,7 +394,7 @@ Shared:
 - **Complexity:** simple
 ```
 
-`Later` is left out when nothing waits for the next plan. With `Browser: no` the sentence «Переглянути скріншоти e2e…» in the `What` of the `QA` task is replaced with «Браузерного прогону в цьому плані немає.»; with `Tests: none` the sentence «Прогнати весь набір автотестів.» is left out as well.
+`Later` is left out when nothing waits for the next plan. A plan with `backend` or `fullstack` tasks has the line `Api: yes` or `Api: no` after `Browser`. With `Api: yes` the `What` of the `QA` task gets one more sentence: «Реальними запитами до API перевірити те, чого тести не показують.» With `Browser: no` the sentence «Переглянути скріншоти e2e…» is replaced with «Браузерного прогону в цьому плані немає.»; with `Tests: none` the sentence «Прогнати весь набір автотестів.» is left out as well.
 
 ## status.md Format
 
@@ -396,7 +411,7 @@ Updated: DD-MM-YYYY
 | QA | Інструкція для QA | qa | simple | pending | |
 ```
 
-**Type values:** `visual` / `code` / `mixed` for regular tasks; `qa` only for the `QA` task.
+**Type values:** `visual` / `code` / `mixed` / `backend` / `fullstack` for regular tasks; `qa` only for the `QA` task.
 
 **Status values:** `pending` -> `research` -> `running` -> `done` / `blocked`
 
@@ -441,7 +456,7 @@ Too long, do not write like this: `feat: implement login page, OTP verification 
 3. **Every claim must be verified** — don't say "component exists" without finding it via Glob/Grep
 4. **Include exact file paths** — every referenced component/service must have its real path
 5. **One task per logical unit** — don't combine unrelated changes
-6. **Verify API exists** before planning API tasks — if not found, ask in step 6; no answer -> the task moves to `blocked/`
+6. **Verify API exists** before planning tasks that call it — missing in our own backend → a `backend` task; missing in somebody else's → ask in step 6; no answer -> the task moves to `blocked/`
 7. **Zero open points per planned task** — the dry run (step 5) must leave nothing for `/run-tasks` to ask
 8. **Highlight ALL blocked tasks prominently** — user must see them immediately
 9. **Use `helper` agents for broad searches and flow tracing** — save context for analysis; never use the built-in Explore agent

@@ -1,6 +1,6 @@
 ---
 name: write-tests
-description: Automated tests for the work that was just done — decides whether the change needs tests at all, picks the kind (Vitest + React Testing Library for hooks, helpers, stores and services; Playwright e2e on mocked API responses for pages and UI flows), writes and runs them, and leaves the e2e screenshots the QA pass reviews. Also sets up the test tooling of a project, once and only after the user's ok. Called by the completion gate of the global CLAUDE.md and by /run-tasks for every task that adds, changes or removes logic; use it also when the user asks for tests directly — «напиши тести», «покрий тестами», «налаштуй тести», «додай e2e». NOT a browser run through the Playwright MCP against the real backend (that is test-dev).
+description: Automated tests for the work that was just done, frontend and backend — decides whether the change needs tests at all, picks the kind (Vitest + React Testing Library for hooks, helpers, stores and services; Playwright e2e on mocked API responses for pages and UI flows; for a NestJS backend unit tests of services and Supertest api tests of endpoints on a real test database), writes and runs them, and leaves the e2e screenshots the QA pass reviews. Also sets up the test tooling of a project, once and only after the user's ok. Called by the completion gate of the global CLAUDE.md and by /run-tasks for every task that adds, changes or removes logic; use it also when the user asks for tests directly — «напиши тести», «покрий тестами», «налаштуй тести», «додай e2e». NOT a browser run through the Playwright MCP against the real backend (that is test-dev).
 ---
 
 # Write Tests
@@ -12,14 +12,17 @@ $ARGUMENTS
 
 By the end of a task its logic is covered by tests that are already green. The QA pass at the end of a plan then runs the whole set, looks through the e2e screenshots, and opens the real page only for what tests on mocked data cannot show.
 
-Two kinds of tests, each for its own part of the code:
+Three kinds of tests, each for its own part of the code:
 
 | Kind | Covers | Tooling | Where |
 |------|--------|---------|-------|
-| **unit** | hooks, helpers, mappers, validation schemas, stores, services | Vitest + React Testing Library | `*.test.ts(x)` next to the file |
+| **unit** | hooks, helpers, mappers, validation schemas, stores, services of either side | Vitest + React Testing Library; backend — the runner of the project (Vitest or Jest) | `*.test.ts(x)` next to the file; NestJS — `*.spec.ts` |
 | **e2e** | pages, forms, tables, modals, navigation, access by role | Playwright Test, API responses mocked | `e2e/<feature>.spec.ts` |
+| **api** | endpoints of our own backend: validation, access, status, body, data | Supertest on the whole app, a real test database | `test/<feature>.e2e-spec.ts` |
 
-The conventions of the project win over this file: an existing runner, folder or helper is used as it is. In a project that is not React, unit tests go through the runner it already has; in a project without a web page there is no e2e.
+**The change touches server code → read `<skill dir>/references/backend.md` in full before writing.** It holds everything about api tests, the test database and the tooling of a backend. The sections «Unit Tests», «E2E Tests» and «Set Up the Tooling» below are about the frontend.
+
+The conventions of the project win over this file: an existing runner, folder or helper is used as it is. In a project that is not React, unit tests go through the runner it already has; in a project without a web page there is no e2e. In a monorepo every app keeps its own runner and scripts: run the tests where the changed code lies.
 
 ---
 
@@ -27,7 +30,7 @@ The conventions of the project win over this file: an existing runner, folder or
 
 The question is whether behaviour changed, not how many lines did.
 
-- **Yes** — logic was added, changed or removed: a condition, a calculation, a request and its handling, validation, state, filtering, sorting, pagination, a redirect, access by role, what happens after a click or a submit. A new page or form always has logic: at least its loading, empty and error states.
+- **Yes** — logic was added, changed or removed: a condition, a calculation, a request and its handling, validation, state, filtering, sorting, pagination, a redirect, access by role, what happens after a click or a submit. A new page or form always has logic: at least its loading, empty and error states. A new endpoint always has it too: at least its validation and its access. A migration is held by the api tests, which apply it.
 - **No** — only the look or the wording changed: a text, a colour, a spacing, an icon, the order of static blocks. Also types without runtime effect, configs, generated code, a refactor whose behaviour existing tests already hold.
 - **A bug fix** — yes, always: a test that reproduces the bug. Write it before the fix and see it fail; a test that was green before the fix proves nothing.
 - **Removed logic** — update the tests that relied on it, and check that what stays works without it (the button is gone, the request is no longer sent). Deleting a test, even one of a deleted function, needs the user's ok (global CLAUDE.md, «Межі змін»): in a plan it is asked at planning, otherwise together with the other questions of the task.
@@ -38,15 +41,16 @@ Cover the logic of this change. Old untested code around it is not part of the t
 
 ## Step 2: What the Project Allows
 
-1. **Plan header.** In `/run-tasks` the `Tests` line of tasks.md already holds the answer: `unit, e2e`, `unit` or `none`. The `### Tests` section of the task lists what to cover.
-2. **Project `CLAUDE.md`.** Browser runs or Playwright are ruled out → no e2e. The user declined the test tooling → no tests of the declined kind, and no question about it again.
+1. **Plan header.** In `/run-tasks` the `Tests` line of tasks.md already holds the answer: `none`, or a list of `unit`, `e2e`, `api`. The `### Tests` section of the task lists what to cover.
+2. **Project `CLAUDE.md`.** Browser runs or Playwright are ruled out → no e2e; api tests need no browser and stay. The user declined the test tooling → no tests of the declined kind, and no question about it again.
 3. **Tooling.** Look in `package.json` and the configs (`vitest.config.*`, `jest.config.*`, `playwright.config.*`, the project's own check scripts). A runner that exists is used; never add a second one next to it.
-4. **Tooling is missing** → «Set Up the Tooling» below. It starts with a question to the user.
+4. **Tooling is missing** → «Set Up the Tooling» below, for a backend — the section of the same name in `references/backend.md`. It starts with a question to the user.
 
 ## Step 3: Pick the Kind
 
 - Logic that can be called without a page → unit. It is faster and shows exactly what broke.
 - What the user does and sees on a page → e2e.
+- What an endpoint of our own backend answers and to whom → api. The e2e of the page that uses it still runs on mocked answers, with the shape taken from this contract.
 - The same case is not tested twice. The calculation and its edge cases are unit; e2e checks that the page uses it, with one case.
 - A component is covered by the e2e of its page. A component test with RTL is for a component with its own complex behaviour that several pages use (a date range picker, a combobox).
 
@@ -146,10 +150,12 @@ A red test: find out whether the code, the test or the mock is wrong before chan
 For the report of the task:
 
 ```
-Тести: unit — 6 нових, усі пройшли; e2e — 4 нові, усі пройшли (відповіді API підмінені)
-Файли: `src/hooks/use-items.test.tsx`, `e2e/items.spec.ts`
+Тести: unit — 6 нових, усі пройшли; e2e — 4 нові, усі пройшли (відповіді API підмінені); api — 7 нових, усі пройшли (реальна тестова база)
+Файли: `src/hooks/use-items.test.tsx`, `e2e/items.spec.ts`, `test/items.e2e-spec.ts`
 На реальній сторінці перевірити: формат `ownerName` (swagger: просто string) | нічого
 ```
+
+Only the kinds that were written are named.
 
 No tests → `Тести: не потрібні — <причина>`. Written but not run → this is the first line of the report, not the last.
 
@@ -188,7 +194,7 @@ They were checked on Vitest 5.1, React Testing Library 16.3 and Playwright 1.66.
 ## Rules
 
 1. **Behaviour changed → a test; only the look or the wording → no test**, and the report says which one it was.
-2. **The API in e2e is always mocked**; a guess in a mock goes to the real-page list.
+2. **The API in e2e is always mocked**; a guess in a mock goes to the real-page list. **The database in api tests is always real** and its name ends with `_test`.
 3. **Only what ran is green** — a test that was written but not run is named as such, first.
 4. **Never make a test pass by weakening it** — no `skip`, no `retries`, no looser expectation, no deletion without the user's ok.
 5. **No packages without the user's ok**, one question per project.

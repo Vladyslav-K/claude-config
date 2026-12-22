@@ -1,6 +1,6 @@
 ---
 name: test-dev
-description: Developer's own browser test of work that was just finished, WITH fixes — runs the scenario the implementer wrote (the `## Testing` instructions and qa.md of /run-tasks, or an ad-hoc scenario for the change just made) in a real headless Chromium through the Playwright MCP, fixes clear bugs in the code under test and re-runs. In the QA pass of /run-tasks it first runs the whole e2e set and reviews its screenshots, and opens the real page only for the steps the tests do not cover. Saves into .project-meta/qa/<run>/ report.md (every step with a screenshot), issues.md (only the steps that still fail; not created when everything passes), findings.md (bugs outside the task's scope; not created when there are none) and a PDF copy of each. Called by the QA task of /run-tasks once per plan, covering all done tasks; outside /run-tasks only when the user explicitly asks to test the change being worked on — «протестуй», «перевір у браузері», «прогони тест», «зроби і протестуй». NOT for an independent QA of tasks from done/ against their task text (that is test-independent) and NOT for a walk through the site without tasks (that is test-sanity). Never run it on your own initiative.
+description: Developer's own test of work that was just finished, WITH fixes — runs the scenario the implementer wrote (the `## Testing` instructions and qa.md of /run-tasks, or an ad-hoc scenario for the change just made) in a real headless Chromium through the Playwright MCP, and for backend work with real HTTP requests to the running API, fixes clear bugs in the code under test and re-runs. In the QA pass of /run-tasks it first runs the whole e2e set and reviews its screenshots, and opens the real page only for the steps the tests do not cover. Saves into .project-meta/qa/<run>/ report.md (every step with a screenshot or with its request and response), issues.md (only the steps that still fail; not created when everything passes), findings.md (bugs outside the task's scope; not created when there are none) and a PDF copy of each. Called by the QA task of /run-tasks once per plan, covering all done tasks; outside /run-tasks only when the user explicitly asks to test the change being worked on — «протестуй», «перевір у браузері», «прогони тест», «зроби і протестуй». NOT for an independent QA of tasks from done/ against their task text (that is test-independent) and NOT for a walk through the site without tasks (that is test-sanity). Never run it on your own initiative.
 ---
 
 # QA Dev Test
@@ -8,11 +8,11 @@ description: Developer's own browser test of work that was just finished, WITH f
 ## Additional context
 $ARGUMENTS
 
-Arguments from the caller: the scenario source (a `### Task N` subsection, a `qa.md`, or "ad-hoc" with a description of the change), the run slug, and any setup (roles, data) from the plan. The QA pass of `/run-tasks` also passes, per task, which steps its tests cover and what has to be checked on the real page.
+Arguments from the caller: the scenario source (a `### Task N` subsection, a `qa.md`, or "ad-hoc" with a description of the change), the run slug, and any setup (roles, data) from the plan. The QA pass of `/run-tasks` also passes which channels are on (`Browser`, `Api`) and, per task, which steps its tests cover and what has to be checked on the real page or on the running API.
 
 ## Purpose
 
-The developer's own test of finished work. Run a test scenario in the real app, record what actually happened, fix what is clearly broken in the code under test, and hand the user a report they can verify quickly. Only what you observed counts as passed: in the browser, or — in the QA pass — in a green e2e test together with its screenshot that you opened.
+The developer's own test of finished work. Run a test scenario in the real app, record what actually happened, fix what is clearly broken in the code under test, and hand the user a report they can verify quickly. Only what you observed counts as passed: in the browser, in a real response of the running API, or — in the QA pass — in a green e2e test together with its screenshot that you opened, or in a green api test.
 
 This is one of three QA processes, and the only one that knows how the work was done and fixes what it finds:
 
@@ -28,11 +28,11 @@ If the user asks for one of the other two, stop and use that skill instead.
 
 - **`/run-tasks`** — only in the `QA` task at the end of the plan (scenario = the whole `qa.md`, one pass over every done task). By then every task has its own tests, so the pass is mostly automated: Step 2.1 runs them and reviews the screenshots, and the real page is opened only for what they do not cover. Regular tasks run their own tests, not this skill.
 - **Ad-hoc** — only when the user asks to test in the current request ("зроби X і протестуй"). No request → no browser test; the regular completion report tells the user how to check.
-- A change with nothing observable in the browser (types, config, tooling, refactor without UI effect) → skip, and write one line with the reason instead of a report.
+- A change with nothing observable either in the browser or in a response of the API (types, config, tooling, refactor without a visible effect) → skip, and write one line with the reason instead of a report.
 
 ## Before You Start
 
-Read `<skill dir>/../test-shared/engine.md` in full (`<skill dir>` — the base directory of this skill) before the first step. It holds the mechanics shared by the three QA skills: the files of a run, preflight, login, the Playwright script, the formats of `issues.md` and `findings.md`, the PDF step and `accounts.md`. The steps below name the engine section they use and add only what is specific to this process.
+Read `<skill dir>/../test-shared/engine.md` in full (`<skill dir>` — the base directory of this skill) before the first step. It holds the mechanics shared by the three QA skills: the files of a run, preflight, login, the Playwright script, the formats of `issues.md` and `findings.md`, the PDF step and `accounts.md`. The steps below name the engine section they use and add only what is specific to this process. The scenario has steps that no page shows → read `<skill dir>/../test-shared/http.md` too: they go through its «Preflight» and «Run» instead of Steps 1, 3 and 4 of the browser.
 
 What this process sets for the engine:
 
@@ -44,7 +44,7 @@ What this process sets for the engine:
 
 ## Mode
 
-In the QA pass only the steps left for the real page after Step 2.1 are counted here, not the whole `qa.md`.
+In the QA pass only the steps left for the real page after Step 2.1 are counted here, not the whole `qa.md`. HTTP steps are not counted at all: this thread always runs them itself, in both modes. They have no screenshots, and a script returns a few lines.
 
 - **In thread** — the scenario holds one scenario (one `###` block of `qa.md`, or an ad-hoc scenario without groups): Steps 1–6 as written; this thread runs every script and reviews every screenshot.
 - **Runner** — two or more scenarios: Steps 1–3, 5 and 6 stay in this thread, and Step 4 goes by «Runner Mode» — one `qa-runner` subagent per unit, one at a time. The screenshots, scripts and snapshots of a unit stay in its runner's context, and this thread keeps a short summary per unit, so a big plan does not fill this context.
@@ -53,7 +53,7 @@ In the QA pass only the steps left for the real page after Step 2.1 are counted 
 
 ## Step 1: Preflight
 
-Engine, «Preflight». One difference in the QA pass: the e2e tests do not need the Playwright MCP. Without it Step 2.1 still runs, and every step meant for the real page becomes ⚠️ with the reason; the output says first that the real page was not checked.
+Engine, «Preflight». One difference in the QA pass: the e2e tests do not need the Playwright MCP. Without it Step 2.1 and the HTTP steps still run, and every step meant for the real page becomes ⚠️ with the reason; the output says first that the real page was not checked.
 
 ## Step 2: Scenario
 
@@ -71,7 +71,10 @@ The scenario uses the one format shared by `## Testing`, `qa.md` and this skill:
 
 - QA pass of `/run-tasks` — take the scenario as given and sort its steps by what proves them:
   - **by a test** — the instructions of the task name the test that covers the step. Its status comes from Step 2.1;
-  - **on the real page** — the points of «Перевірити на реальній сторінці» of the tasks, and every step without a test. They are the scenario of Steps 3 and 4; add the `Test Setup` of their tasks (passed by the caller, or from `tasks.md`) to the prerequisites. A point that is not a step of `qa.md` yet joins the scenario it belongs to.
+  - **on the real page** — the points of «Перевірити на реальній сторінці» of the tasks, and every step without a test. They are the scenario of Steps 3 and 4; add the `Test Setup` of their tasks (passed by the caller, or from `tasks.md`) to the prerequisites. A point that is not a step of `qa.md` yet joins the scenario it belongs to;
+  - **on the running API** — a step without a test that is a request, or that checks what no page shows. A step held by a green api test is not sent again: the test went through the same HTTP, guards and database. One successful request per new endpoint is still sent, because only the running app shows that it starts with the real configuration.
+
+  A channel that the caller switched off → its steps are ⚠️ with that reason.
 
   Nothing is left for the real page → Steps 3 and 4 are skipped, and the report says so. A plan without tests (`Tests: none`) → every step goes to the real page.
 - Ad-hoc — write the scenario first, in this format, into the «Сценарій» section of `report.md` (in runner mode — of `parts/_head.md`, see «Runner Mode», «Documents»). Every step relies on behaviour you saw in the code; cover the edge cases of the change (empty state on first visit, errors, validation, roles, direct URL), not only the happy path.
@@ -79,7 +82,7 @@ The scenario uses the one format shared by `## Testing`, `qa.md` and this skill:
 
 ## Step 2.1: Automated Tests
 
-Only in the QA pass of a plan that has e2e tests. The unit tests were already run by the caller.
+Only in the QA pass of a plan that has e2e tests, with `Browser: yes`. The unit and api tests were already run by the caller: their result goes to the header of the report, and a step held by a green api test is ✅ by it, without a screenshot.
 
 1. **Run the whole e2e set once** — `<pm> run test:e2e`, with the full output, in the background when it is long. It uses the dev server of the preflight. The set includes the tests of earlier plans: they show what this plan broke.
 2. **Copy the screenshots right away**, before any other run: Playwright empties `test-results/` at every start, even for a single spec.
@@ -109,14 +112,17 @@ Engine, «Run»: one script file per scenario on the runtime, statuses from `exp
 
 In the QA pass these are only the real-page steps, and the question is what the backend really does: read the actual response of the endpoint (`page.waitForResponse` in the script, or `browser_network_requests`) and write it into «Фактично» — the format of the field, the body after the action. If it differs from the mock of the e2e test, the step is ❌ with this cause: the test was green on an answer the backend does not give. The fix covers the type, the mock and the code that reads the field. Design comparison (engine, «Run», item 9) is needed here only for a screen that has no e2e screenshot.
 
+HTTP steps go by `http.md`, «Run»: one script per scenario, before the browser steps — a page that stands on a broken endpoint fails for a reason already known.
+
 ## Step 5: Failures
 
 For every ❌, after the repeat from the engine's «A Failed Check»:
 
 1. Find where the problem is born and name the cause: the code under test, a pre-existing bug outside it, the backend, test data, the environment, or a wrong scenario. In runner mode the ❌ comes from a runner's summary: open its fail screenshot and the code at the cause it named, and confirm the cause yourself before any fix; a re-run is a new runner for the unit («Runner Mode»).
-2. **Code under test, the fix is clear and inside the task's scope** → fix it, cover it with a test by the `write-tests` skill when a test can show the bug, run `format`, `check-errors` (full output) and the unit tests, re-run the specs of the changed code and the scripts of the failed scenario and of the scenarios that touch the same code, record the run in «Історія прогонів». After 3 unsuccessful fix attempts for the same failure — stop and ask.
-3. **Anything else** (backend, pre-existing bug, unclear expectation, scope change) → ask via AskUserQuestion: what you saw, the cause with evidence, the options (fix now / leave as a known issue / change the expectation). Record the answer where the caller keeps decisions (for `/run-tasks` — `Decisions` of the broken task in `tasks.md`). A step that stays ❌ after the answer goes to `issues.md` with its cause and the user's answer, whatever the cause — a failed step of the scenario is never moved to `findings.md`.
-4. Stop the dev server by the engine's «Stop the Dev Server» once the run (with its fixes) is finished.
+2. **Code under test, the fix is clear and inside the task's scope** (a backend written by this plan is code under test too; a fix that needs a new migration or changes the contract is not clear, it goes to item 4) → fix it, cover it with a test by the `write-tests` skill when a test can show the bug, run `format`, `check-errors` (full output) and the unit tests, re-run the specs of the changed code and the scripts of the failed scenario and of the scenarios that touch the same code, record the run in «Історія прогонів». After 3 unsuccessful fix attempts for the same failure — stop and ask.
+3. **The cause is in the half of the project that is not ours** (the project `CLAUDE.md` says that we work only on the frontend or only on the backend, or the code is not in this repo) → it is not fixed, and the user is not asked whether to fix it. The step stays ❌ and goes to `issues.md` with the cause and the evidence; «Рішення юзера: не питав — чужий бекенд» (or «чужий фронтенд»). Only a question about our own half goes to item 4: adapt the page to the real answer, change the expectation.
+4. **Anything else** (pre-existing bug, unclear expectation, scope change) → ask via AskUserQuestion: what you saw, the cause with evidence, the options (fix now / leave as a known issue / change the expectation). Record the answer where the caller keeps decisions (for `/run-tasks` — `Decisions` of the broken task in `tasks.md`). A step that stays ❌ after the answer goes to `issues.md` with its cause and the user's answer, whatever the cause — a failed step of the scenario is never moved to `findings.md`.
+5. Stop the dev server by the engine's «Stop the Dev Server» once the run (with its fixes) is finished.
 
 ## Step 6: Documents and PDF
 
@@ -174,7 +180,7 @@ _Дата: DD-MM-YYYY · Прогін N · процес: test-dev_
 
 **Результат:** ✅ 7 · ❌ 1 · ⚠️ 2
 **Сценарій:** `done/MM-YYYY/DD-MM-YYYY/qa.md` | ad-hoc (нижче)
-**Автотести:** unit 48 із 48 · e2e 23 із 23 · переглянуто скріншотів: 19
+**Автотести:** unit 48 із 48 · api 31 із 31 · e2e 23 із 23 · переглянуто скріншотів: 19
 **Середовище:** http://localhost:3000 · API <хост> · 1440×900
 **Акаунти:** admin, employee-01
 
@@ -232,7 +238,9 @@ In the QA pass every step gets one more line after «Фактично» that say
 ![02](screens/02-owner.png)
 ```
 
-The line «Автотести» of the header is only for a QA pass that ran tests. Omit empty sections. In runner mode the steps are numbered `<scenario>.<step>` (`### 3.2 Пошук ❌`, `![3.2](screens/s03-02-search.png)`), and issues.md names them the same way («У звіті: крок 3.2»).
+A step held by an api test says «Перевірено: api `test/items.e2e-spec.ts`, реальна тестова база» and has no picture. A step checked by a request carries the lines «Запит» and «Відповідь» instead of a screenshot (`http.md`, «In the Documents»), also in an ad-hoc run.
+
+The line «Автотести» of the header is only for a QA pass that ran tests; it names only the kinds that ran. Omit empty sections. In runner mode the steps are numbered `<scenario>.<step>` (`### 3.2 Пошук ❌`, `![3.2](screens/s03-02-search.png)`), and issues.md names them the same way («У звіті: крок 3.2»).
 
 ## Output to the Caller
 
@@ -243,6 +251,7 @@ QA dev-test: ✅ 7 · ❌ 0 · ⚠️ 2 — .project-meta/qa/<run>/report.md
 Режим: <в потоці | runner — N юнітів, M перепрогонів>
 Автотести: <e2e — N із N пройшли; переглянуто M скріншотів, дизайн і стилі: в порядку | що не так | не запустились — причина>
 Реальна сторінка: <N кроків: що показав бекенд, коротко | не знадобилась, усе покрито тестами>
+API: <N запитів: що показали, коротко | не перевірялось — причина>
 Не проходить: <N — .project-meta/qa/<run>/issues.md, коротко по кожній | "проблем немає, issues.md не створено">
 Виправлено під час тесту: <коротко, або "нічого">
 Чекає рішення: <❌, які лишились, або "нічого">
@@ -253,16 +262,16 @@ Dev-сервер: <запускав і зупинив | вже працював>
 PDF: <report.pdf, issues.pdf, findings.pdf (ті, що створені) — скріншоти містять реальні дані стенду (email тестових акаунтів), перед пересиланням назовні переглянь | не створено — причина>
 ```
 
-The lines «Автотести» and «Реальна сторінка» are only for the QA pass of `/run-tasks`.
+The lines «Автотести» and «Реальна сторінка» are only for the QA pass of `/run-tasks`, and with `Browser: no` they are left out there too. The line «API» is only for a run whose scenario has HTTP steps.
 
-If the test did not run (no MCP, the dev server did not start, a login the user could not provide) — the block says exactly that, and the caller must not describe the change as tested. When only one part of the QA pass ran — the tests or the real page — the block names the part that did not.
+If the test did not run (no MCP, the dev server did not start, a login the user could not provide) — the block says exactly that, and the caller must not describe the change as tested. When only a part of the QA pass ran — the tests, the real page or the requests to the API — the block names the part that did not.
 
 ## Rules
 
 The engine's «Common Rules», plus:
 
 1. **Never run on your own initiative** — only from `/run-tasks` or on the user's explicit request.
-2. **Fix only the code under test and only when the cause is named**; everything else is a question to the user.
+2. **Fix only the code under test and only when the cause is named**; everything else is a question to the user, except the half of the project that is not ours: that is only recorded.
 3. **`issues.md` shows what still fails** — a step fixed during the run is not in it; no ❌ left → no file.
 4. **Not the independent QA** — this process trusts the implementer's scenario. Checking tasks against their task text is `test-independent`; a walk through the site without tasks is `test-sanity`.
 5. **Runner mode: one browser runner at a time** — they all work in the session's one browser; the next starts only after the previous one's notification, and this thread does not touch the browser in between. Only review units, which do not use the browser, may run in parallel.

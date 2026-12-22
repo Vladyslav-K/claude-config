@@ -26,7 +26,8 @@ The skill that sent you here is called **the process skill** below. It decides w
         ├── findings.pdf
         ├── findings/NN-<slug>.png  # Screenshots for findings.md
         ├── scripts/NN-<slug>.js    # Scenario scripts («Run»); a re-run calls the same file
-        └── screens/01-<step>.png   # Screenshots of the checks (report.md and issues.md)
+        └── screens/01-<step>.png   # Screenshots of the checks (report.md and issues.md);
+                                    # screens/e2e/ — copies from the e2e tests (test-dev, QA pass)
 ```
 
 - **`<run>`** everywhere is the path `MM-YYYY/DD-MM-YYYY-<process>-<slug>` relative to `.project-meta/qa/`, e.g. `10-2026/05-10-2026-dev-test-feedback-fixes`. The month folder is the month of the run folder's date (`05-10-2026` → `10-2026`).

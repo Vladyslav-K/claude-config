@@ -1,6 +1,6 @@
 ---
 name: run-tasks
-description: "Execute the next available task from .project-meta/tasks/tasks.md without re-asking what the plan already answers, save its testing instructions into the task file, move the finished task to .project-meta/tasks/done/MM-YYYY/DD-MM-YYYY/, then enter testing/fixing mode. Regular tasks are not run in the browser: the last task of the plan (QA) compiles the testing instructions of all done tasks into one qa.md for QA and, unless the plan rules out browser runs, runs it with /test-dev as the plan's single browser pass. Does NOT continue to the next task."
+description: "Execute the next available task from .project-meta/tasks/tasks.md without re-asking what the plan already answers, cover its logic with automated tests (unit, e2e on mocked API responses), save its testing instructions into the task file, move the finished task to .project-meta/tasks/done/MM-YYYY/DD-MM-YYYY/, then enter testing/fixing mode. The last task of the plan (QA) compiles the testing instructions of all done tasks into one qa.md for QA, runs the whole test set and, unless the plan rules out browser runs, goes through /test-dev once: it reviews the e2e screenshots and opens the real page only for what the tests do not show. Does NOT continue to the next task."
 effort: high
 ---
 
@@ -28,9 +28,11 @@ The plan was researched and agreed with the user during `/plan-tasks` (or `/sort
 └── status.md        # Current plan statuses
 ```
 
-The last task of every plan is the `QA` task (ID `QA`, Type `qa`). It compiles `qa.md`, runs it in the browser when the plan allows it — the only browser test of the plan — and follows its own flow — see **QA Task** below.
+The last task of every plan is the `QA` task (ID `QA`, Type `qa`). It compiles `qa.md`, runs the whole test set, reviews the e2e screenshots and checks on the real page what the tests do not show. It follows its own flow — see **QA Task** below.
 
 **Browser runs.** The `Browser` line of the tasks.md header decides: `yes` or `no`. A plan without this line follows the project `CLAUDE.md`: browser runs are ruled out there → `no`, otherwise `yes`.
+
+**Tests.** The `Tests` line of the header names the kinds of tests the plan writes: `unit, e2e`, `unit` or `none`. With `Browser: no` there is never e2e. A plan without this line (written before tests became part of the flow): follow Step 2 of the `write-tests` skill — what the project has and allows; missing tooling is one question to the user, asked in the first task that needs a test.
 
 ---
 
@@ -39,7 +41,7 @@ The last task of every plan is the `QA` task (ID `QA`, Type `qa`). It compiles `
 Read status.md in full: status, Blocker column and commit message of every task. A plan can take more than 100 KB, so tasks.md is read in parts:
 
 1. The outline — `grep -nE '^## Task |^- \*\*(Source|Deps|Type):' .project-meta/tasks/tasks.md` gives the line number, source, deps and type of every task.
-2. The header — everything above the first `## Task`: goal, `Browser`, shared rules.
+2. The header — everything above the first `## Task`: goal, `Browser`, `Tests`, shared rules.
 3. After Step 2 — the whole entry of the picked task, by its line numbers, and the `Decisions` of the tasks it depends on.
 
 Other entries are opened only when something in them is needed. The `QA` task reads the entries it compiles.
@@ -63,13 +65,13 @@ Follow the **Task Execution Cycle** (section below). Update status.md as you mov
 1. Update status.md → `research`
 2. **Research** (cycle step 1) → **Check the plan** (cycle step 2)
 3. Update status.md → `running`
-4. **Implement** (cycle step 3) → **Verify** (cycle step 4)
-5. **Write the testing instructions** into the task file (section **Testing Instructions in the Task File** below). They are not run in the browser now — with `Browser: yes` the `QA` task runs them together with the other tasks at the end of the plan
+4. **Implement** (cycle step 3) → **Write the tests** (cycle step 4) → **Verify** (cycle step 5)
+5. **Write the testing instructions** into the task file (section **Testing Instructions in the Task File** below), with the tests that cover them and the list for the real page. The real page is not opened now — the `QA` task does it once for all tasks at the end of the plan
 6. **Pass the changes on** to the later tasks of the plan (section **tasks.md Updates** below)
 7. Update status.md → `done`, update progress %
 8. **Move finished tasks** (section below)
 
-The `QA` task skips this list and follows **QA Task** instead.
+The `QA` task skips this list and follows **QA Task** instead. The tooling task («Налаштувати тести», `Source: none`) follows «Set Up the Tooling» of the `write-tests` skill in place of items 4 and 5: it has no task file, so there are no testing instructions to write and nothing to move.
 
 For `visual` and `mixed` tasks invoke the `design-work` skill before implementing — it holds the design-to-code rules (measuring, tokens, missing states, breakpoints). Do not restate them here.
 
@@ -84,6 +86,7 @@ If the task turns out to be blocked at any point (missing API, missing design as
 2. **What was done** — brief summary of changes (files created/modified, key decisions)
 3. **Вирішив сам** — every small decision you made without asking (see "Before Asking the User"), one line each: what you chose and the alternative. Omit when there are none
 4. **Files changed** — list all created/modified files with short descriptions
+   **Tests** — the output lines of `write-tests`: what was written, the result, what is left for the real page; or why the task needs no tests. Tests that were written but did not run are the first line of the whole report
 5. **Task board** — where the task source moved (`done/MM-YYYY/DD-MM-YYYY/...`), whether later tasks of the plan got a note about changes, and whether the plan was archived
 
 ### Testing Instructions
@@ -96,8 +99,8 @@ If the task turns out to be blocked at any point (missing API, missing design as
 7. **Progress** — how many tasks are done out of total (done/total)
 
 ### Testing Mode Message
-With `Browser: yes`:
-> 🧪 Задача виконана, у браузері ще не тестувалась — її сценарій прожене QA-задача в кінці плану разом з усіма іншими. Якщо перевіриш вручну і знайдеш зауваження чи баги — пиши, виправлю. Коли буде все ок — запусти `/run-tasks` для наступної задачі.
+With `Browser: yes` (a task without tests — without the sentence about them):
+> 🧪 Задача виконана, автотести пройшли на підмінених відповідях API. З реальним бекендом вона ще не перевірялась — це зробить QA-задача в кінці плану. Якщо перевіриш вручну і знайдеш зауваження чи баги — пиши, виправлю. Коли буде все ок — запусти `/run-tasks` для наступної задачі.
 
 With `Browser: no`:
 > 🧪 Задача виконана, у браузері не тестувалась. Перевір її за інструкцією вище; знайдеш зауваження чи баги — пиши, виправлю. Коли буде все ок — запусти `/run-tasks` для наступної задачі.
@@ -117,7 +120,7 @@ The `QA` task has its own report — see **QA Task**.
 
 ## Task Execution Cycle
 
-The research → check → implement → verify cycle for a single task:
+The research → check → implement → test → verify cycle for a single task:
 
 ### 1. Research
 - Read the task's full entry in tasks.md, every section of it. `Decisions` are the user's verbatim answers and notes from finished tasks — treat them as requirements: where they disagree with the rest of the entry, `Decisions` win, and the newest one wins among them
@@ -142,8 +145,16 @@ Do not present a plan and do not wait for approval — the plan in tasks.md is a
 - **Visual / mixed tasks:** follow the `design-work` skill — pixel-perfect transfer, verbatim static text, no substituted icons/assets, token mapping, missing states
 - If a question comes up → go through "Before Asking the User" first; ask via AskUserQuestion only what remains, then append the answer verbatim to the task's `Decisions` in tasks.md (see "tasks.md Updates")
 
-### 4. Verify
-- Check the result against `Done When` point by point. A point that is not met is finished now or named in the report; a point that only a browser can show goes to the testing instructions
+### 4. Write the Tests
+Invoke the `write-tests` skill for every task that adds, changes or removes logic. A task that changes only a text, a colour or a spacing needs no tests: one line with the reason goes to the report.
+- The `### Tests` section of the entry says what to cover. The result may need more cases than the plan saw, or other files: write what the code needs. An entry without this section → take the cases from `Done When` and `States and Texts`
+- A bug fix starts with the test: it is written in cycle step 3, before the fix, and has to fail first
+- Everything a mock had to guess about the backend joins the `Real page` points of the plan and goes to the testing instructions
+- After the first green run open the e2e screenshots of this task: a broken layout is fixed now, not left to the `QA` task
+
+### 5. Verify
+- Check the result against `Done When` point by point. A point that is not met is finished now or named in the report; a point that only the real page can show goes to the testing instructions
+- The tests of this task, the whole unit set, and the e2e specs whose pages it changed are green
 - Run the task completion gate from the global CLAUDE.md («Гейт завершення задачі»): `format`, then `check-errors` with the **full, unmodified output** (no `tail`/`head`, no output-limiting flags), then the security checklist on your own changes
 - If `format` / `check-errors` don't exist but can be created → add them; if the project is too specific → use available equivalents (`prettier --write`, `eslint`, `tsc --noEmit`)
 - Fix every error caused by this task's changes — the task is not done while they remain
@@ -180,7 +191,8 @@ Ask when the answer changes how the feature behaves, the balance or numbers of t
 2. **After the task is done — you are in TESTING & FIXING MODE:**
    - If the user reports issues → fix them immediately
    - If the user asks for changes → implement them
-   - Run `format` then `check-errors` after every fix
+   - A fix or a change of logic updates the tests too: a reported bug first gets a test that shows it
+   - Run `format`, `check-errors` and the tests of the changed code after every fix
    - If a fix or a change changes what or how to test — update this task's subsection in the `## Testing` block (the file may already be in `done/`), so it describes the final behaviour
    - If it changes something a later task relies on — pass it on (section **tasks.md Updates**)
    - Do not run `test-dev` — with `Browser: yes` the fix is checked by the `QA` task together with everything else
@@ -191,12 +203,15 @@ Ask when the answer changes how the feature behaves, the balance or numbers of t
 
 ## Testing Instructions in the Task File
 
-Before the task is set to `done`, the full testing instructions are written into the task's own file; the report carries their short form. They move to `done/` together with the task, and the `QA` task compiles them into one file for QA later and, with `Browser: yes`, runs that file in the browser. These instructions are the only test scenario the task gets, and they are used in another session without this task's context — so they must be complete on their own.
+Before the task is set to `done`, the full testing instructions are written into the task's own file; the report carries their short form. They move to `done/` together with the task, and the `QA` task compiles them into one file for QA later. With `Browser: yes` it also reads from them which steps the tests already prove and which have to be checked on the real page. They are used in another session without this task's context — so they must be complete on their own: the steps a test covers are written in full too, because a person goes through them by hand.
 
 - **Where:** the task's `Source` `.md` file; for a task folder — its main description file; for a task with several `Source` entries — the first one.
 - **Block:** `## Testing` at the bottom of the file. If the file has a `## Blocked` block, `## Testing` goes right above it — `## Blocked` always stays last. Nothing else in the file changes.
 - **One subsection per task:** `### Task N: <title exactly as in tasks.md>` — the `QA` task finds the instructions by this heading. Tasks that share one `Source` each get their own subsection inside the same `## Testing` block. An existing subsection of this task is replaced; subsections of other tasks stay untouched.
 - **Content:** in Ukrainian, every step in full. Write them for someone who does not read the code: every step is an action and the expected result. Cover every role, state and edge case of the task (empty state on the first visit, errors, validation, direct URL), not only the happy path. Every step relies on behaviour you saw in the code — no steps added "because it is logical".
+- **After the steps — two lists for the `QA` task:**
+  - `Автотести:` — every test file of the task and the steps or edge cases it covers. A step that no test covers is not listed: the `QA` task checks it on the real page. No tests → `Автотести: немає — <причина>`;
+  - `Перевірити на реальній сторінці:` — what the mocks had to guess and what they cannot show: which field or answer, where to see it, and what is unclear about it. Nothing → `нічого`.
 
 ```markdown
 ## Testing
@@ -213,39 +228,51 @@ _Оновлено: DD-MM-YYYY_
 Крайні випадки:
 - Порожній список (items ще немає) — текст "No items yet", кнопки немає.
 - Юзер з роллю viewer — кнопки Delete немає.
+
+Автотести:
+- `e2e/items.spec.ts` — кроки 1-3, порожній список, роль viewer
+- `src/hooks/use-items.test.tsx` — скидання сторінки при пошуку, повернення на попередню сторінку
+
+Перевірити на реальній сторінці:
+- Колонка Owner: swagger описує `ownerName` просто як `string`, неясно, чи це повне імʼя, чи логін.
 ```
 
 ---
 
 ## QA Task
 
-The last task of every plan has ID `QA` and Type `qa` (added by `/plan-tasks`). It compiles the `## Testing` subsections of all `done` tasks of this plan into one `qa.md`, which the user hands to QA, and with `Browser: yes` then runs every scenario of `qa.md` in the browser. This is the only browser test of the plan: regular tasks are not run in the browser, so this pass checks every task's own behaviour and also catches later tasks breaking what earlier ones delivered. It is picked only under the rule from Step 2.5.
+The last task of every plan has ID `QA` and Type `qa` (added by `/plan-tasks`). It compiles the `## Testing` subsections of all `done` tasks of this plan into one `qa.md`, which the user hands to QA. By now every task has its own tests, so the check of the plan is: run the whole set, look through the e2e screenshots to see that the design and the styles are intact, and open the real page only for what the tests do not show. The whole set also catches later tasks breaking what earlier ones delivered. It is picked only under the rule from Step 2.5.
 
 ### Steps
 1. Update status.md → `running`.
 2. **Collect the tasks** from status.md: every `done` task except `QA`, and every `blocked` task with its Blocker text.
 3. **Find the instructions.** For each `done` task, find its `### Task N: <title>` subsection inside a `## Testing` block: search the day folders `done/MM-YYYY/DD-MM-YYYY/` dated from the plan's `Created` date onward, starting with the month folder of that date (compare the names as dates, not as strings; a board from before the month folders may still hold flat `done/DD-MM-YYYY/` folders — search those too), then `todo/` and `blocked/` (a `Source` shared with a blocked task moves to `blocked/` together with the instructions). Also read the task's entry in tasks.md (What, States and Texts, Decisions) for context.
    - No subsection found (the task was done before this flow existed, or the user moved the file) → compose the steps from the tasks.md entry and the code, and name these tasks in the report.
+   - The tooling task («Налаштувати тести», `Source: none`) has no instructions and does not go into `qa.md`.
+   - Note the `Автотести` and `Перевірити на реальній сторінці` lists of every subsection for items 7 and 8. A task that changed logic but has no tests is named in the report, and its steps are checked on the real page.
 4. **Collect the prerequisites.** Environment, URLs, roles, accounts and test data come only from the instructions, the project `CLAUDE.md`, README and `.env.example`. Never invent them: if something is missing, write it more generally and name the gap in the report.
 5. **Compose the file** by the rules and the template below.
 6. **Write** `done/MM-YYYY/DD-MM-YYYY/qa.md` (today, from `currentDate` converted to DD-MM-YYYY), creating the folder with `mkdir -p`. Never overwrite: if `qa.md` already exists — use `qa-2.md`, `qa-3.md`.
-7. **Browser pass** — only with `Browser: yes`; with `no` go to item 8. Invoke the `test-dev` skill via the Skill tool. Pass in the arguments:
+7. **Unit tests** — run the whole set once (`<pm> run test`, full output), unless the plan has `Tests: none`. A red test: find the cause first — a later task broke the code, or it changed the behaviour on purpose and the test is outdated — and fix the code or the test by the rules of «Межі змін» in the global CLAUDE.md.
+8. **E2e and the real page** — only with `Browser: yes`; with `no` go to item 9. Invoke the `test-dev` skill via the Skill tool. It runs the whole e2e set, reviews the screenshots and checks the rest on the real page. Pass in the arguments:
    - the scenario: the whole `qa.md`;
    - the run slug: `<goal-summary>` (the skill puts it into the run folder `DD-MM-YYYY-dev-test-<goal-summary>`);
+   - the result of the unit tests, for the header of its report;
+   - for every task: which steps of `qa.md` its tests cover (file and steps), and its points for the real page;
    - for every task the file covers: its `Test Setup` from tasks.md (accounts, data, allowed destructive actions), its Type and its design refs (`visual` / `mixed` tasks get the design comparison).
 
    For every ❌ name the task whose behaviour is broken (the scenario lists its tasks). A clear bug in the code of this plan is fixed by the skill's rules — with `format` / `check-errors` after the fix; if the fix changes the behaviour, update that task's `### Task N` subsection and the matching part of `qa.md`. Every fixed task gets its own commit line in the report (`fix: ...`), because the task it belongs to is already committed. Anything else — the skill asks the user, and the answer goes to the `Decisions` of the broken task.
-8. Update status.md → `done`. The `QA` task has no `Source`, so there is nothing to move; the plan is archived to the same `done/MM-YYYY/DD-MM-YYYY/` (Move Finished Tasks, step 2).
-9. **Report** (below) and enter testing mode: the user may ask to change the file — edit it and keep the rules below; after a fix, with `Browser: yes`, re-run the affected scenarios with `test-dev` in the same run folder.
+9. Update status.md → `done`. The `QA` task has no `Source`, so there is nothing to move; the plan is archived to the same `done/MM-YYYY/DD-MM-YYYY/` (Move Finished Tasks, step 2).
+10. **Report** (below) and enter testing mode: the user may ask to change the file — edit it and keep the rules below; after a fix run the tests of the changed code and, with `Browser: yes`, re-run the affected real-page steps with `test-dev` in the same run folder.
 
-No `design-work` and no `## Testing` block for this task. It changes code only when the browser pass fixes something.
+No `design-work` and no `## Testing` block for this task. It changes code only when the tests or the real page showed a bug.
 
 ### Composition Rules
 The file is a single testing pass through everything the plan delivered, not a concatenation of the task subsections:
 - **Scenarios by feature or user flow**, not by task order. When several tasks touch the same page or flow, they form one end-to-end scenario, and the shared setup is written once.
 - **Duplicates are merged.** If instructions contradict each other (a later task changed the behaviour an earlier one describes), the later task wins — it is the final behaviour; check the code if unclear.
 - **Each scenario names the tasks it covers** by their titles, so QA can map a bug to a task.
-- **Written for QA, who does not read the code:** no file paths, component names or code identifiers in the steps. UI texts, URL paths and role names stay exactly as in the app. Dev-only commands (`pnpm dev`, local ports) go into `Передумови` once, not into the steps.
+- **Written for QA, who does not read the code:** no file paths, component names or code identifiers in the steps. The `Автотести` lists stay in the task files. A point of `Перевірити на реальній сторінці` becomes a normal step, with the expected result taken from what the real page showed (update `qa.md` after item 8). UI texts, URL paths and role names stay exactly as in the app. Dev-only commands (`pnpm dev`, local ports) go into `Передумови` once, not into the steps.
 - **Nothing invented:** every step traces back to a `## Testing` subsection, a tasks.md entry or the code.
 - **Out of scope is explicit:** blocked tasks with their reason, and parts deliberately dropped in `Decisions` (e.g. "кнопку Export прибрали"), go to `Не входить у тестування`, so QA does not report them as bugs.
 - Ukrainian; omit empty sections.
@@ -286,16 +313,16 @@ _Дата: DD-MM-YYYY_
 
 ### QA Report
 Ukrainian, the final text of the turn:
-1. First, what needs attention: ❌ of the browser pass that wait for the user's decision, or the fact that the pass did not run (then no task of the plan was tested in the browser — say so plainly); tasks without a `## Testing` subsection (their steps come from the plan and the code — check them first), gaps in the prerequisites, blocked tasks left out.
-2. The output block of `test-dev` as is, plus the broken task for every ❌. With `Browser: no` — one line instead: the browser pass is off for this plan, so no task of it was tested in the browser.
+1. First, what needs attention: ❌ that wait for the user's decision; a part of the check that did not run — the e2e set or the real page — and what therefore stays unchecked; tasks that changed logic but have no tests; tasks without a `## Testing` subsection (their steps come from the plan and the code — check them first), gaps in the prerequisites, blocked tasks left out.
+2. The result of the unit tests in one line, then the output block of `test-dev` as is, plus the broken task for every ❌. With `Browser: no` — one line instead of the block: browser runs are off for this plan, so no task of it was tested in the browser.
 3. The path to `qa.md` and how many tasks and scenarios it covers.
 4. Task board — where the plan was archived, and which entries are still in `todo/`: they are planned next with `/plan-tasks` or `/sort-and-plan`.
 5. Progress (done/total).
-6. The message (with `Browser: no` — without «і прогнаний у браузері»):
+6. The message (name only what really ran; with `Browser: no` — without the part about the screenshots and the real page):
 
-> 🧪 QA-файл готовий і прогнаний у браузері. Якщо треба щось змінити в інструкції — пиши, виправлю. План завершено.
+> 🧪 QA-файл готовий. Автотести прогнані, скріншоти переглянуті, неочевидне перевірено на реальній сторінці. Якщо треба щось змінити в інструкції — пиши, виправлю. План завершено.
 
-Commit lines only if the browser pass fixed code — then the `fix: ...` messages, one per fixed task, each alone in its own fenced code block, are the last elements of the report.
+Commit lines only if this task fixed code or tests — then the `fix: ...` messages, one per fixed task, each alone in its own fenced code block, are the last elements of the report.
 
 ---
 
@@ -374,14 +401,14 @@ _Оновлено: DD-MM-YYYY_
 ## Rules
 
 1. **ONE task per invocation** — complete it, move it to `done/`, report, enter testing mode, DONE
-2. **Follow the Task Execution Cycle** (section above) for research/check/implement/verify; the `QA` task follows **QA Task** instead
+2. **Follow the Task Execution Cycle** (section above) for research/check/implement/test/verify; the `QA` task follows **QA Task** instead
 3. **Testing instructions go into the task file** before the task is `done` — the report alone is not enough; the `QA` task relies on them
-4. **At most one browser test per plan** — regular tasks are not run with `test-dev`; with `Browser: yes` the `QA` task runs the whole `qa.md` once, covering every done task; a pass that failed to run is named in the report, never hidden
+4. **Tests belong to the task, the real page to the `QA` task** — a task that changes logic is not `done` without its tests (`write-tests`), unless the plan has `Tests: none`. `test-dev` runs at most once per plan, in the `QA` task with `Browser: yes`; a check that failed to run is named in the report, never hidden
 5. **No plan approval** — the plan in tasks.md is already approved; stop only for a real discrepancy or gap (cycle step 2)
 6. **Go through "Before Asking the User"** before every question; a decision you made yourself is always visible in the report
 7. **Update status.md after EACH state change**
 8. **tasks.md is read-only** except for appending to `Decisions` of the current task and of the later tasks its result affects (see "tasks.md Updates")
-9. **NEVER skip the report step** — even for simple tasks; the report ends with the commit line (the `QA` task has them only if its browser pass fixed code)
+9. **NEVER skip the report step** — even for simple tasks; the report ends with the commit line (the `QA` task has them only if it fixed code or tests)
 10. **Testing mode after completion** — user feedback → fix → re-verify; scope changes requested in testing mode go to `Decisions`
 11. **Never pick a `blocked` task or a task with blocker text** — only the user (or `/sort-and-plan`) unblocks tasks
 12. **Never read or touch `waiting/`**; never delete or overwrite task files — only move them with `mv -n`; the only edits inside a task file are its `## Testing` and `## Blocked` blocks

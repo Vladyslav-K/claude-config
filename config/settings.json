@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "skillListingBudgetFraction": 0.1,
+  "skillListingBudgetFraction": 0.2,
   "env": {
     "DISABLE_FEEDBACK_COMMAND": "1",
     "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
@@ -124,7 +124,10 @@
       "TaskUpdate",
       "TaskList",
       "TaskGet",
-      "Agent(Explore)"
+      "Agent(Explore)",
+      "Agent(general-purpose)",
+      "Agent(claude)",
+      "Agent(Plan)"
     ],
     "ask": [
       "Read(./.env)",

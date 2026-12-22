@@ -1,6 +1,6 @@
 ---
 name: plan-tasks
-description: Deep task planning with full codebase research, API analysis, component inventory, and blocker detection. Plans the tasks from .project-meta/tasks/todo/ so thoroughly that /run-tasks can execute them without asking the user anything. Produces a detailed implementation plan, with the test-dev setup of every task, that always ends with a QA task compiling the testing instructions of all done tasks into one qa.md and, unless the project rules out browser runs, running it in the browser as the plan's single browser test.
+description: Deep task planning with full codebase research, API analysis, component inventory, and blocker detection. Plans the tasks from .project-meta/tasks/todo/ so thoroughly that /run-tasks can execute them without asking the user anything. Produces a detailed implementation plan that names the automated tests of every task and always ends with a QA task, which compiles the testing instructions of all done tasks into one qa.md, runs the whole test set, reviews the e2e screenshots and opens the real page only for what the tests cannot show.
 effort: xhigh
 ---
 
@@ -123,10 +123,19 @@ For each task that involves UI:
 - Identify validation patterns, error handling, loading/empty states, toasts, confirmations
 - Check i18n setup and existing translations structure
 
-#### 3e. Browser Run and Test Accounts
-Set the `Browser` line of the tasks.md header:
-- `yes` — the default. Every task is run in the browser once, at the end of the plan: the `QA` task of `/run-tasks` runs the testing instructions of all done tasks through the `test-dev` skill, using each task's `Test Setup`.
-- `no` — the project `CLAUDE.md` or the arguments rule out browser runs. The `QA` task only compiles `qa.md`, and the `Test Setup` of a task describes the data and accounts for the user's manual check.
+#### 3e. Tests, Browser Run and Test Accounts
+Every task that changes logic gets automated tests while it is executed, by the rules of the `write-tests` skill: hooks, helpers, stores and services — unit; pages and UI flows — e2e on mocked API responses. Read that skill's Steps 1-3 before planning the tests.
+
+Set the `Browser` line of the tasks.md header first:
+- `yes` — the default. At the end of the plan the `QA` task of `/run-tasks` goes through the `test-dev` skill once: the whole e2e set, a review of its screenshots, and the real page for the steps the tests do not cover, using each task's `Test Setup`.
+- `no` — the project `CLAUDE.md` or the arguments rule out browser runs. No e2e is written; the `QA` task runs the unit tests and compiles `qa.md`, and the `Test Setup` of a task describes the data and accounts for the user's manual check.
+
+Then the `Tests` line — the kinds of tests this plan writes:
+- `unit, e2e` — the default;
+- `unit` — `Browser: no`, or the user declined e2e for this project;
+- `none` — the user declined the test tooling, or the project has nothing to run tests with and is not a web frontend.
+
+Find out what the project already has: the runner, `playwright.config.*`, the `test` and `test:e2e` scripts, where tests lie, helpers and fixtures. A web project without the tooling, whose `CLAUDE.md` holds no refusal → a question for step 6: set up unit and e2e, only unit, or no tests, with the packages named (`write-tests`, «Set Up the Tooling»). Agreed → the plan starts with the tooling task (step 8). Declined → write the refusal into the project `CLAUDE.md` as one line with the date, so that no later plan asks again.
 
 Read `.project-meta/qa/accounts.md` if it exists: which account IDs and roles are available, and the email template for new accounts. Use only IDs and roles in the plan — credentials never leave that file.
 
@@ -159,7 +168,9 @@ For EACH task, walk through the implementation as if you were coding it right no
 - **Existing checks** — which existing tests, type checks and snapshots hold data or behaviour this task changes (lists, counters, texts, types). Search the tests for the names the task touches and write down each check and its new expectation. Updating an expectation that the task directly changes is a fact for the plan, not a question; weakening, skipping or removing a check is a question
 - **Earlier tasks** — what the tasks before this one in the plan change in the code it relies on. Describe the task against the state after them, not against today's code
 - **Contradictions** — what does not match between the task text, the design, the API, the code and the other tasks. Two sources that disagree are never reconciled silently: the source order in `CLAUDE.md` settles it and the summary names it, or it is a question
-- **Testing** — which accounts (IDs from `accounts.md`) the test logs in with and whether every needed role is covered; which data must exist and which the test creates itself (created accounts and entities are recorded in `accounts.md`); which destructive or outward-facing actions (delete, invites, emails) the test may perform on the real backend; what cannot be checked in the browser (emails, third-party services)
+- **Automated tests** — which behaviour of the task a test holds and of which kind; for e2e, which endpoints are mocked and with which cases (filled, empty, refused by the server, another role). A task without logic (a text, a colour) says that it needs no tests. If the page loads its data on the server, a mock in the browser does not see it: find the way now (`write-tests`, «Data loaded on the server»)
+- **Real page** — what the contract leaves open and a mock can only guess: the format of a field, the response after an action, the shape of an error. An answer that a document or the user can give is found now; what only the live backend shows goes to `Real page` of the task
+- **Real-page setup** — for those checks: which accounts (IDs from `accounts.md`) the test logs in with and whether every needed role is covered; which data must exist and which the test creates itself (created accounts and entities are recorded in `accounts.md`); which destructive or outward-facing actions (delete, invites, emails) the test may perform on the real backend; what cannot be checked in the browser (emails, third-party services)
 
 Resolve each decision point with the first source that answers it:
 1. the task text or design — write the answer into the plan as a fact (texts verbatim);
@@ -171,7 +182,7 @@ The plan contains decisions, not investigations: "check whether the API supports
 
 ### 6. Ask the User Once
 
-Collect everything that needs the user's input from steps 3-5 (missing API, unclear requirements, missing designs or assets, conflicts with existing code, missing test accounts or unclear limits for the browser test, open dry-run points) into one list. Do not ask anything mid-research.
+Collect everything that needs the user's input from steps 3-5 (missing API, unclear requirements, missing designs or assets, conflicts with existing code, missing test tooling, missing test accounts or unclear limits for the real-page checks, open dry-run points) into one list. Do not ask anything mid-research.
 
 Ask all collected questions via AskUserQuestion (up to 4 questions per call; if there are more, group them by task and use consecutive calls — more questions now is the intended trade-off for no questions during execution). Every question is self-contained: state the task, the problem and the consequences of each option, because the user does not see your research. Do not re-ask what the arguments or the task's existing `Decisions` already answer.
 
@@ -216,16 +227,19 @@ For EACH ready task, compile:
 11. **Approach** — only what `/run-tasks` cannot derive from the reference code: the chosen way where several are possible, checked formulas and numbers, limits, an order that matters (a migration before the code that needs it). Not a script of files and edits: a step that follows from `What`, `New Code` and the reference is left out
 12. **States and texts** — every state from the dry run with how it looks, and every static text verbatim
 13. **Existing checks to update** — from the dry run: the file and name of each check and its new expectation. Omit the section when there are none
-14. **Test setup** — the answers to the dry run's «Testing» point: accounts by ID, required and created data, allowed destructive actions, what stays for manual checking. A task with nothing observable in the browser says so in one line
-15. **Blockers** — always `None` for a planned task (blocked tasks were moved out in step 7)
-16. **Notes** — edge cases and gotchas only; no open questions, no "need to check"
-17. **Decisions** — the user's answers (from sorting and from step 6) that concern this task, verbatim; `/run-tasks` treats them as requirements
-18. **Estimated complexity** — simple / standard / complex (based on research)
-19. **Commit** — a ready-to-use commit message for this task, written to status.md only (see "Commit Message Rules" below)
+14. **Tests** — the new tests of the task: kind, file and the behaviour each one holds, plus `Real page` — what only the live backend can show. A task without logic says `none` and why. The section says what to cover, not how to write it
+15. **Test setup** — for the real-page checks and the manual ones, from the dry run's «Real-page setup» point: accounts by ID, required and created data, allowed destructive actions, what stays for manual checking. Nothing to check on the real page → one line that says so
+16. **Blockers** — always `None` for a planned task (blocked tasks were moved out in step 7)
+17. **Notes** — edge cases and gotchas only; no open questions, no "need to check"
+18. **Decisions** — the user's answers (from sorting and from step 6) that concern this task, verbatim; `/run-tasks` treats them as requirements
+19. **Estimated complexity** — simple / standard / complex (based on research)
+20. **Commit** — a ready-to-use commit message for this task, written to status.md only (see "Commit Message Rules" below)
 
 **Shared rules.** `/run-tasks` reads the header of tasks.md and the entry of its own task, not the whole file. Put what applies to every task into the `Shared` block of the header, and make each entry complete without the others: what it needs from another task is written in it, not referred to as "see Task 3".
 
-**The QA task.** After the ready tasks, always add one more task with ID `QA` and Type `qa` — exactly as in the template below. `/run-tasks` executes it last, when every other task is `done` or `blocked`: it compiles the `## Testing` instructions that `/run-tasks` wrote into the files of the done tasks into one `done/MM-YYYY/DD-MM-YYYY/qa.md`, which the user hands to QA, and with `Browser: yes` runs every scenario of it in the browser. This is the plan's only browser test — regular tasks are not run in the browser. It has no `Source`, no commit and no research — everything it needs is described in `/run-tasks`, section «QA Task». If no task is ready (all of them moved to `blocked/` in step 7), there is no plan and no `QA` task.
+**The tooling task.** When the user agreed to set up the tests in step 6, the plan gets one task «Налаштувати тести» of Type `code` that follows «Set Up the Tooling» of the `write-tests` skill. It has `Source: none` and does not count towards the batch size. Every task that writes tests depends on it, so it runs first; in a plan extended with "Add new tasks only" it takes the next free ID, and the dependency keeps the order. Its `Decisions` hold the user's answer with the agreed packages.
+
+**The QA task.** After the ready tasks, always add one more task with ID `QA` and Type `qa` — exactly as in the template below. `/run-tasks` executes it last, when every other task is `done` or `blocked`. By then every task has its tests, so it does three things: compiles the `## Testing` instructions that `/run-tasks` wrote into the files of the done tasks into one `done/MM-YYYY/DD-MM-YYYY/qa.md`, which the user hands to QA; runs the whole test set and, with `Browser: yes`, reviews the e2e screenshots; and opens the real page only for the steps no test covers and for the `Real page` points. It has no `Source`, no commit and no research — everything it needs is described in `/run-tasks`, section «QA Task». If no task is ready (all of them moved to `blocked/` in step 7), there is no plan and no `QA` task.
 
 ### 9. Determine Task Order
 - Tasks with no deps first
@@ -250,7 +264,8 @@ Otherwise report to user (Ukrainian, as the final text of the turn — no tool c
 - Decisions recorded from the user's answers (short list, so the user can spot a misunderstanding)
 - What does not match between the tasks, designs, API and code, and how the plan settles each case
 - Entries left in `todo/` for the next plan, if the batch did not take all of them
-- Browser testing (with `Browser: no` — one line saying that the run is off and why): the accounts the plan uses, and the ones missing from `.project-meta/qa/accounts.md` that the user has to add before `/run-tasks` (or that the tests will create)
+- Tests: the kinds the plan writes, the tasks that need none, and with `Tests: none` or `unit` — why
+- The real page (with `Browser: no` — one line saying that browser runs are off and why): what the `QA` task checks on the live backend, the accounts the plan uses, and the ones missing from `.project-meta/qa/accounts.md` that the user has to add before `/run-tasks` (or that the tests will create)
 - Recommended execution order explanation
 
 ---
@@ -266,6 +281,7 @@ Goal: Overall goal
 Sources: todo/items-list.md, todo/item-details/
 Later: todo/items-export.md
 Browser: yes
+Tests: unit, e2e
 Created: DD-MM-YYYY
 
 Shared:
@@ -322,9 +338,14 @@ Shared:
 ### Existing Checks to Update
 - `src/config/navigation.test.ts` — «sidebar links»: the list gets `Items` after `Users`
 
+### Tests
+- unit `src/hooks/use-items.test.tsx` — пошук скидає сторінку на 1; після видалення останнього рядка список повертається на попередню сторінку
+- e2e `e2e/items.spec.ts` — список і пагінація, пошук, видалення з підтвердженням, відмова сервера, порожній стан, `viewer` без кнопки Delete
+- Real page: формат `ownerName` у відповіді списку (swagger: просто `string`)
+
 ### Test Setup
-- Акаунти: `admin` (список, видалення), `viewer-01` (немає кнопки Delete)
-- Дані: тест сам створює 2 items і видаляє тільки їх
+- Акаунти: `admin`
+- Дані: наявний список, тест нічого не створює і не видаляє
 - Вручну: нічого
 
 ### Blockers
@@ -351,14 +372,14 @@ Shared:
 ---
 
 ## Task QA: Інструкція для QA
-- **What:** Зібрати інструкції `## Testing` усіх done-задач цього плану в один файл `done/MM-YYYY/DD-MM-YYYY/qa.md` для QA; заблоковані задачі — у розділ «Не входить у тестування». Прогнати всі сценарії qa.md у браузері одним прогоном — це єдиний браузерний тест плану. Флоу — `/run-tasks`, секція «QA Task».
+- **What:** Зібрати інструкції `## Testing` усіх done-задач цього плану в один файл `done/MM-YYYY/DD-MM-YYYY/qa.md` для QA; заблоковані задачі — у розділ «Не входить у тестування». Прогнати весь набір автотестів. Переглянути скріншоти e2e і звірити їх з дизайном, а на реальній сторінці пройти лише те, чого тести не показують. Флоу — `/run-tasks`, секція «QA Task».
 - **Source:** none
 - **Deps:** усі інші задачі плану (`done` або `blocked`)
 - **Type:** qa
 - **Complexity:** simple
 ```
 
-`Later` is left out when nothing waits for the next plan. With `Browser: no` the sentence «Прогнати всі сценарії…» in the `What` of the `QA` task is replaced with «Браузерного прогону в цьому плані немає.»
+`Later` is left out when nothing waits for the next plan. With `Browser: no` the sentence «Переглянути скріншоти e2e…» in the `What` of the `QA` task is replaced with «Браузерного прогону в цьому плані немає.»; with `Tests: none` the sentence «Прогнати весь набір автотестів.» is left out as well.
 
 ## status.md Format
 
@@ -429,3 +450,4 @@ Too long, do not write like this: `feat: implement login page, OTP verification 
 12. **Record every user answer verbatim** in the task's `Decisions` section — answers that live only in the chat are lost for `/run-tasks`
 13. **Never overwrite an existing plan without asking** (step 0)
 14. **Every plan ends with the `QA` task** (step 8) — including a plan extended with "Add new tasks only"
+15. **Every task that changes logic names its tests** (`Tests` section); a task without them says why. The packages for tests are the user's decision, asked once per project

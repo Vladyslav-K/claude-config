@@ -46,7 +46,7 @@ After creating, report what was created and remind usage:
 - Put new tasks into `tasks/todo/` (a `.md` file or a task folder), shared screenshots into `tasks/screenshots/`, postponed tasks into `tasks/waiting/`
 - `/sort-and-plan` — sort `todo/` and `blocked/` (ready / blocked / already done), then plan the ready tasks
 - `/plan-tasks` — plan the tasks from `todo/` without sorting
-- `/run-tasks` — execute planned tasks one by one, each one tested in the browser; finished tasks move to `done/MM-YYYY/DD-MM-YYYY/`
+- `/run-tasks` — execute planned tasks one by one, each one with automated tests for its logic; the last task of the plan runs them all and checks the rest on the real page; finished tasks move to `done/MM-YYYY/DD-MM-YYYY/`
 - `/test-dev` — the developer's own browser test of finished work, with fixes; `/test-independent` — independent QA of tasks from `done/` against the task text only; `/test-sanity` — a walk through the site without tasks
 - `qa/accounts.md` — put the base test accounts there (for example, an admin who can create companies); tests append every account they create
 - `/sync-swagger` — put `swagger.json` into `swagger/`; add `swagger-old.json` (the previous, already synced snapshot) to switch the skill into diff mode
